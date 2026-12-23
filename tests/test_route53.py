@@ -1099,8 +1099,14 @@ class TestListDomains:
         output, _ = _list_domains([[_summary("example.com")]], output="table")
 
         assert "Route 53 Registered Domains" in output
-        assert "example.com" in output
-        assert "2027-03-04" in output
+        last_row = [line for line in output.splitlines() if line.startswith("|")][-1]
+        assert [cell.strip() for cell in last_row.strip("|").split("|")] == [
+            "example.com",
+            "2027-03-04",
+            "True",
+            "False",
+            "False",
+        ]
 
     @pytest.mark.parametrize(
         "output_format, expected",
