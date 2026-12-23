@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jon-the-dev/aws-cloud-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/jon-the-dev/aws-cloud-tools/actions/workflows/ci.yml) [![Security Checks](https://github.com/jon-the-dev/aws-cloud-tools/actions/workflows/security-checks.yml/badge.svg)](https://github.com/jon-the-dev/aws-cloud-tools/actions/workflows/security-checks.yml) ![PyPI](https://img.shields.io/pypi/v/aws-cloud-utilities) ![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white) ![pipenv](https://img.shields.io/badge/pipenv-3776AB?logo=python&logoColor=white) ![License](https://img.shields.io/github/license/jon-the-dev/aws-cloud-tools) ![Issues](https://img.shields.io/github/issues/jon-the-dev/aws-cloud-tools) ![Last Commit](https://img.shields.io/github/last-commit/jon-the-dev/aws-cloud-tools)
 
-One CLI for the AWS chores that otherwise live in a folder of one-off scripts: finding idle EBS volumes, auditing S3 encryption, bulk-downloading CloudWatch logs, setting up a Cost and Usage Report, or moving a domain between accounts.
+One CLI for the AWS chores that otherwise live in a folder of one-off scripts: finding `gp2` volumes to move to `gp3`, auditing S3 encryption, bulk-downloading CloudWatch logs, setting up a Cost and Usage Report, or moving a domain between accounts.
 
 ## Why this exists
 
