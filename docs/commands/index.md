@@ -191,8 +191,20 @@ Most commands are read-only. These are not:
 | [`logs delete-group`](logs.md) | Deletes a log group and its data | `--confirm` |
 | [`logs aggregate --delete-source`](logs.md) | Deletes local source files after aggregating | none |
 | [`ecr delete-repository`](ecr.md) | Deletes a repository and its images | `--force`, `--confirm` |
+| [`route53 transfer`](route53.md) | Moves a domain registration to another account | none |
+| [`route53 migrate-zone`](route53.md) | Creates a zone, copies records, repoints the registrar | none |
+| [`route53 cleanup`](route53.md) | Deletes the old source zone | `--confirm` |
 | [`billing cur-delete`](billing.md) | Deletes a Cost and Usage Report | `--confirm` |
 | [`cloudfront update-logging`](cloudfront.md) | Modifies every distribution in the account | `--dry-run` |
+| [`cloudfront invalidate`](cloudfront.md) | Creates a cache invalidation | none |
+| [`billing cur-setup`](billing.md) | Creates a bucket, bucket policy, and report | `--dry-run` |
+| [`billing cur-create`](billing.md) | Creates a Cost and Usage Report | none |
+| [`ecr create-repository`](ecr.md) | Creates a repository | none |
+| [`ecr copy-image`](ecr.md) | Pushes an image, creating the repository if needed | none |
+| [`s3 create-bucket`](s3.md) | Creates a bucket | none |
+| [`s3 restore-objects`](s3.md) | Starts paid restores from archive storage | `--dry-run` |
+| [`security create-certificate`](security.md) | Requests a certificate and adds DNS validation records | none |
+| [`stepfunctions execute`](stepfunctions.md) | Starts a state machine execution | none |
 | [`logs set-retention`](logs.md) | Changes retention; shortening it expires existing data | `--dry-run`, `--if-never` |
 
 Where `--dry-run` exists it prints the full plan without making changes. Use it first.

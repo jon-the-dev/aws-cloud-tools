@@ -2,68 +2,97 @@
 
 [![CI](https://github.com/jon-the-dev/aws-cloud-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/jon-the-dev/aws-cloud-tools/actions/workflows/ci.yml) [![Security Checks](https://github.com/jon-the-dev/aws-cloud-tools/actions/workflows/security-checks.yml/badge.svg)](https://github.com/jon-the-dev/aws-cloud-tools/actions/workflows/security-checks.yml) ![PyPI](https://img.shields.io/pypi/v/aws-cloud-utilities) ![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white) ![pipenv](https://img.shields.io/badge/pipenv-3776AB?logo=python&logoColor=white) ![License](https://img.shields.io/github/license/jon-the-dev/aws-cloud-tools) ![Issues](https://img.shields.io/github/issues/jon-the-dev/aws-cloud-tools) ![Last Commit](https://img.shields.io/github/last-commit/jon-the-dev/aws-cloud-tools)
 
-A unified command-line toolkit for AWS operations with enhanced functionality. This package consolidates various AWS management scripts into a single, powerful CLI tool.
+One CLI for the AWS chores that otherwise live in a folder of one-off scripts: finding idle EBS volumes, auditing S3 encryption, bulk-downloading CloudWatch logs, setting up a Cost and Usage Report, or moving a domain between accounts.
 
-## Prerequisites
+## Why this exists
 
-- Python 3.x
-- Boto3 library
-- AWS credentials configured (e.g., via ~/.aws/credentials or environment variables)
+I kept rewriting the same boto3 scripts. Each one had its own flags, its own idea of how to pick a profile, and its own output. This repo folds them into a single installable command with shared handling for profiles, regions, and output formats, so a task I solved once stays solved.
 
-## Installation
-
-1. Clone this repo
-2. Install the required Python packages (Pipenv in repo)
-   1. `pipenv sync`
-
-## Features
-
-- **Unified CLI**: Single command interface for all AWS operations
-- **Parallel Processing**: Multi-threaded operations for improved performance
-- **Rich Output**: Beautiful, formatted output with tables and colors
-- **HTML Report Generation**: Create comprehensive, responsive HTML reports for analysis and auditing
-- **Flexible Configuration**: Support for AWS profiles, regions, and custom settings
-- **Comprehensive Coverage**: Tools for cost optimization, inventory, security, logs, and more
+It doesn't replace the AWS CLI. It covers jobs that take several API calls, a loop over every region, or a report at the end.
 
 ## Installation
+
+Requires Python 3.12 or newer.
 
 ```bash
-# Install from PyPI
 pip install aws-cloud-utilities
+```
 
-# Install from source
+Or from source:
+
+```bash
 git clone https://github.com/jon-the-dev/aws-cloud-tools.git
-cd aws-cloud-tools/v2
+cd aws-cloud-tools
 pip install -e .
 ```
 
-## Quick Start
+## Quickstart
+
+This one needs no AWS credentials. It reads the IP ranges AWS publishes:
 
 ```bash
-# Get account information
-aws-cloud-utilities account info
+aws-cloud-utilities networking ip-summary --service CLOUDFRONT
+```
 
+```text
+AWS IP Ranges Overview
++---------------------+---------------------+
+| Key                 | Value               |
++=====================+=====================+
+| Sync Token          | 1798015025          |
++---------------------+---------------------+
+| Create Date         | 2026-12-23-08-37-05 |
++---------------------+---------------------+
+| Total IPv4 Prefixes | 10899               |
++---------------------+---------------------+
+| Total IPv6 Prefixes | 7092                |
++---------------------+---------------------+
+| Unique Services     | 1                   |
++---------------------+---------------------+
+| Unique Regions      | 19                  |
++---------------------+---------------------+
+
+IP Ranges by Service
++------------+-------------+
+| Service    |   IP Ranges |
++============+=============+
+| CLOUDFRONT |         252 |
++------------+-------------+
+```
+
+The per-region table that follows is trimmed here. With credentials configured, check which account you're pointed at before running anything else:
+
+```bash
+aws-cloud-utilities --profile my-profile account info
+```
+
+## Examples
+
+```bash
 # Inventory all resources in your account
 aws-cloud-utilities inventory scan
 
-# Provision a Cost and Usage Report data source end-to-end
-aws-cloud-utilities billing cur-setup --bucket my-cur-bucket
+# Preview a Cost and Usage Report setup without creating anything
+aws-cloud-utilities billing cur-setup --bucket my-cur-bucket --dry-run
 
-# Find the cheapest spot instances
-aws-cloud-utilities costops spot-analysis
+# Collect spot prices, then rank the cheapest instances
+aws-cloud-utilities costops spot-pricing --region us-east-1 --output-dir ./spot-data
+aws-cloud-utilities costops spot-analysis ./spot-data
 
 # Troubleshoot MySQL RDS connection issues
 aws-cloud-utilities rds troubleshoot-mysql my-mysql-db
 
-# Aggregate CloudWatch logs
-aws-cloud-utilities logs aggregate --log-group /aws/lambda/my-function
+# Download the last 7 days of a CloudWatch log group
+aws-cloud-utilities logs download /aws/lambda/my-function --days 7
 
 # Collect security metrics (WAF, GuardDuty, Security Hub)
 aws-cloud-utilities security metrics
 
-# Analyze S3 encryption (generates HTML report)
+# Analyze S3 encryption (generates an HTML report)
 aws-cloud-utilities s3 analyze-encryption --workers 20
 ```
+
+More in the [documentation](https://jon-the-dev.github.io/aws-cloud-tools/).
 
 ## Command Structure
 
@@ -77,7 +106,7 @@ aws-cloud-utilities [GLOBAL-OPTIONS] <service> <operation> [OPTIONS]
 
 - `--profile`: AWS profile to use
 - `--region`: AWS region
-- `--output`: Output format (json, yaml, table)
+- `--output`: Output format (table, json, yaml, csv)
 - `--verbose`: Enable verbose logging
 - `--debug`: Enable debug mode
 
@@ -106,7 +135,7 @@ Every command group and its operations. Invoke as
 | [`s3`](#s3) | S3 bucket and object management |
 | [`security`](#security) | Security monitoring and certificates |
 | [`stepfunctions`](#stepfunctions) | Step Functions management and monitoring |
-| [`trusted-advisor`](#trusted-advisor) | Trusted Advisor and AWS support tools |
+| [`support`](#support) | Trusted Advisor and AWS support tools |
 | [`waf`](#waf) | WAF management and troubleshooting |
 
 ### account
@@ -246,13 +275,13 @@ Every command group and its operations. Invoke as
 - `list-executions` — List executions of a state machine
 - `logs` — Show CloudWatch logs for an execution
 
-### trusted-advisor
+### support
 
 - `check-level` — Check AWS support level using different methods
 - `severity-levels` — List available support severity levels
 - `cases` — List AWS support cases
 - `services` — List AWS services available for support cases
-- `cost-savings` — Analyze Trusted Advisor cost optimization opportunities
+- `trusted-advisor cost-savings` — Analyze Trusted Advisor cost optimization opportunities
 
 ### waf
 
@@ -267,9 +296,27 @@ Create a `.env` file in your project directory or home directory:
 ```env
 AWS_PROFILE=default
 AWS_DEFAULT_REGION=us-east-1
-AWS_OUTPUT_FORMAT=table
 WORKERS=4
 ```
+
+## Security and credentials
+
+The tool uses the standard boto3 credential chain: profiles, environment variables, SSO, or an instance role. It never asks for access keys and doesn't store them. Don't put keys in the `.env` file above; use it for a profile name and region.
+
+A `.env` in the current directory is loaded automatically and can set `AWS_PROFILE`, so run `account info` first if you're in an unfamiliar directory.
+
+Most commands only read. Some create, change, or delete resources, including `s3 nuke-bucket`, `logs delete-group`, `ecr delete-repository`, `cloudfront update-logging`, and the `route53` migration commands. The docs list [every command that writes](https://jon-the-dev.github.io/aws-cloud-tools/commands/#commands-that-write-or-delete) and which ones have a `--dry-run`. Use a read-only role, such as one with the AWS managed `ReadOnlyAccess` policy, for anything that only reports.
+
+Reports, inventories, and downloaded logs are written to local disk and can contain account IDs, ARNs, and log data. Check them before sharing.
+
+## Known limitations
+
+- The package is beta. Tests run against mocked AWS clients on Linux, macOS, and Windows, not against live accounts.
+- `--output json`, `yaml`, and `csv` print a title, and sometimes progress lines, before the data for many commands. Strip those before piping to `jq`.
+- `AWS_OUTPUT_FORMAT` has no effect. Pass `--output` instead.
+- Not every write command has a `--dry-run` or a confirmation prompt.
+- Trusted Advisor checks and support cases need a paid AWS Support plan.
+- `ecr copy-image` needs a local Docker installation.
 
 ## Publishing
 
@@ -286,13 +333,10 @@ and recovery notes.
 ```bash
 # Clone the repository
 git clone https://github.com/jon-the-dev/aws-cloud-tools.git
-cd aws-cloud-tools/v2
+cd aws-cloud-tools
 
 # Install in development mode
 pip install -e ".[dev]"
-
-# Install pre-commit hooks
-pre-commit install
 ```
 
 ### Running Tests
@@ -323,7 +367,7 @@ mypy aws_cloud_utilities
 
 ## Migration from v1
 
-If you're migrating from the original script collection, see our [Migration Guide](docs/migration.md) for detailed instructions.
+If you're migrating from the original script collection, see our [Migration Guide](docs/getting-started/migration.md) for detailed instructions.
 
 ## Contributing
 

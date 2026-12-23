@@ -9,7 +9,7 @@ echo "================================================="
 
 # Check if we're in the right directory
 if [ ! -f "pyproject.toml" ]; then
-    echo "Error: pyproject.toml not found. Please run this script from the v2 directory."
+    echo "Error: pyproject.toml not found. Please run this script from the repository root."
     exit 1
 fi
 
