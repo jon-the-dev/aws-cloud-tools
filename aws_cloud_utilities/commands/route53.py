@@ -1,8 +1,10 @@
-"""Route 53 domain and hosted zone migration between AWS accounts.
+"""Route 53 domain listing, and domain and zone migration between AWS accounts.
+
+``list-domains`` lists one profile's registered domains.
 
 Transferring a registered domain between AWS accounts does not move its hosted
 zone. The registrar keeps pointing at the old zone, so DNS keeps working, but
-the zone is orphaned in the source account. These commands do the full move:
+the zone is orphaned in the source account. The other commands do the full move:
 
     backup            snapshot every zone and registered domain in source
     transfer          offer the domain from source, accept it in destination
@@ -26,7 +28,7 @@ from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
-from ..core.utils import print_output
+from ..core.utils import format_output, print_output
 
 console = Console()
 
@@ -37,6 +39,7 @@ MAX_POLLS = 120
 MAX_RETRIES = 10
 DOMAINS_REGION = "us-east-1"
 SOURCE_BOUND_FIELDS = ("HealthCheckId", "TrafficPolicyInstanceId", "CidrRoutingConfig")
+DOMAIN_COLUMNS = ("Domain", "Expiry", "AutoRenew", "TransferLock", "PublicZone")
 
 
 class Accounts:
@@ -310,14 +313,80 @@ def profile_options(func: Callable[..., None]) -> Callable[..., None]:
     return func
 
 
+def public_zone_names(route53: Any) -> Set[str]:
+    paginator = route53.get_paginator("list_hosted_zones")
+    return {
+        normalize_ns(zone["Name"])
+        for page in paginator.paginate()
+        for zone in page["HostedZones"]
+        if not zone["Config"].get("PrivateZone")
+    }
+
+
+def domain_row(summary: Dict[str, Any], zones: Set[str]) -> Dict[str, Any]:
+    expiry = summary.get("Expiry")
+    return {
+        "Domain": summary["DomainName"],
+        "Expiry": (
+            expiry.astimezone(timezone.utc).date().isoformat() if expiry else None
+        ),
+        "AutoRenew": summary.get("AutoRenew"),
+        "TransferLock": summary.get("TransferLock"),
+        "PublicZone": normalize_ns(summary["DomainName"]) in zones,
+    }
+
+
+def print_domain_rows(rows: List[Dict[str, Any]], output_format: str) -> None:
+    """Print domain rows, keeping machine-readable output free of line wrapping.
+
+    print_output wraps CSV and YAML to the terminal width, which splits long
+    domain names, so those formats are written with click.echo instead.
+    """
+    if output_format == "table":
+        if rows:
+            print_output(rows, title="Route 53 Registered Domains")
+        else:
+            console.print("[yellow]No registered domains found[/yellow]")
+        return
+    if output_format == "csv" and not rows:
+        click.echo(",".join(DOMAIN_COLUMNS))
+        return
+    click.echo(format_output(rows, output_format).rstrip("\r\n"))
+
+
 @click.group(name="route53")
 def route53_group() -> None:
-    """Migrate Route 53 registered domains and hosted zones between accounts.
+    """List Route 53 registered domains and migrate them between accounts.
 
-    Run in order: backup, transfer, migrate-zone, then cleanup a couple of days
-    later. migration-status shows where each domain stands and what to run next.
+    To migrate, run in order: backup, transfer, migrate-zone, then cleanup a
+    couple of days later. migration-status shows where each domain stands and
+    what to run next.
     """
     pass
+
+
+@route53_group.command(name="list-domains")
+@click.pass_context
+def list_domains(ctx: click.Context) -> None:
+    """List registered domains and whether each has a public hosted zone.
+
+    Uses the global --profile option and looks for zones in that same account.
+    """
+    config: Config = ctx.obj["config"]
+    aws_auth: AWSAuth = ctx.obj["aws_auth"]
+    domains = aws_auth.get_client("route53domains", region_name=DOMAINS_REGION)
+    summaries = [
+        summary
+        for page in domains.get_paginator("list_domains").paginate()
+        for summary in page["Domains"]
+    ]
+    zones = public_zone_names(aws_auth.get_client("route53"))
+    rows = sorted(
+        (domain_row(summary, zones) for summary in summaries),
+        key=lambda row: normalize_ns(row["Domain"]),
+    )
+
+    print_domain_rows(rows, config.aws_output_format)
 
 
 @route53_group.command(name="migration-status")

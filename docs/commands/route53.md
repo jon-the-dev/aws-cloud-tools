@@ -1,8 +1,8 @@
-# Route 53 Migration Commands
+# Route 53 Commands
 
-Transferring a registered domain to another AWS account does not move its hosted zone. The registrar keeps pointing at the old zone, so DNS keeps working, but that zone is orphaned in the source account and the destination account has no zone for the domain. The `route53` command group does the full move. It snapshots the source account, transfers the registration, recreates the hosted zone in the destination, copies the records, repoints the registrar, and deletes the old zone.
+Transferring a registered domain to another AWS account does not move its hosted zone. The registrar keeps pointing at the old zone, so DNS keeps working, but that zone is orphaned in the source account and the destination account has no zone for the domain. The `route53` command group lists registered domains (`list-domains`) and does the full move. It snapshots the source account, transfers the registration, recreates the hosted zone in the destination, copies the records, repoints the registrar, and deletes the old zone.
 
-`backup` only reads the source account and takes `--source-profile` alone. The other four commands require both `--source-profile` and `--dest-profile`. The source profile is the account the domain leaves. The destination profile is the account it moves into. The two profiles must resolve to different AWS accounts.
+`list-domains` works on a single account and uses the global `--profile` option. `backup` only reads the source account and takes `--source-profile` alone. The other four migration commands require both `--source-profile` and `--dest-profile`. The source profile is the account the domain leaves. The destination profile is the account it moves into. The two profiles must resolve to different AWS accounts.
 
 ## How it works
 
@@ -64,6 +64,14 @@ aws-cloud-utilities route53 cleanup DOMAINS [OPTIONS]
 | `--dest-profile` | `TEXT` | **Required.** AWS profile of the account domains move into |
 | `--confirm` | flag | Skip the confirmation prompt |
 
+### `route53 list-domains`
+
+List registered domains and whether each has a public hosted zone.
+
+```bash
+aws-cloud-utilities route53 list-domains
+```
+
 ### `route53 migrate-zone`
 
 Recreate the hosted zone in the destination and repoint the registrar.
@@ -107,6 +115,18 @@ aws-cloud-utilities route53 transfer DOMAINS [OPTIONS]
 <!-- END GENERATED: commands -->
 
 ## What each command does
+
+### list-domains
+
+Lists the domains registered in one account, sorted by name, with these columns:
+
+- `Domain`
+- `Expiry`, as a UTC date. It is empty when Route 53 returns no expiry date.
+- `AutoRenew`
+- `TransferLock`
+- `PublicZone`, true when the same account has a public hosted zone with the domain's name. Private zones don't count.
+
+A false `PublicZone` doesn't mean the domain has no DNS. It may be served from another account or another provider.
 
 ### migration-status
 
@@ -153,6 +173,12 @@ The command does not check how much time has passed since `migrate-zone`. Wait a
 ## Examples
 
 ```bash
+# Registered domains in one account
+aws-cloud-utilities --profile old-account route53 list-domains
+
+# The same list as CSV
+aws-cloud-utilities --profile old-account --output csv route53 list-domains
+
 # Where does every domain stand?
 aws-cloud-utilities route53 migration-status \
   --source-profile old-account \
@@ -214,5 +240,5 @@ Infrastructure as code that finds the zone by name in the source account will br
 
 - Domain arguments are normalised: case is ignored and a trailing dot is dropped.
 - Registrar operations are polled every 15 seconds for up to 30 minutes, then the command fails with the operation ID so you can check it in the console.
-- The `route53domains` API exists only in us-east-1. These commands pin that region for the domains client, so the global `--region` option has no effect on them.
+- The `route53domains` API exists only in us-east-1. These commands pin that region for the domains client, so the global `--region` option has no effect on them. This includes `list-domains`.
 - Snapshots and transfer state go under the data directory, `~/data/aws-cloud-utilities` by default. Set the `DATA_DIR` environment variable to change it.

@@ -1,13 +1,17 @@
 """Tests for the Route 53 cross-account migration commands."""
 
+import csv
+import io
 import json
 import stat
 import sys
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import click
 import pytest
+import yaml
 from click.testing import CliRunner
 
 from aws_cloud_utilities.cli import main
@@ -973,3 +977,151 @@ class TestAccounts:
         assert accounts.dest_account_id() == "222222222222"
         assert src.get_client.call_args_list[0].args == ("route53",)
         assert dst.get_client.call_args_list[1].args == ("route53domains",)
+
+
+# ---------------------------------------------------------------------------
+# list-domains
+# ---------------------------------------------------------------------------
+
+LONG_DOMAIN = "a" * 63 + ".com"
+
+
+def _summary(name: str, expiry=datetime(2027, 3, 4, 12, tzinfo=timezone.utc), **extra):
+    summary = {"DomainName": name, "AutoRenew": True, "TransferLock": False, **extra}
+    if expiry is not None:
+        summary["Expiry"] = expiry
+    return summary
+
+
+def _pages(key: str, *pages) -> MagicMock:
+    client = MagicMock()
+    client.get_paginator.return_value.paginate.return_value = [
+        {key: list(page)} for page in pages
+    ]
+    return client
+
+
+def _list_domains(domain_pages, zone_pages=((),), output="json"):
+    """Run ``list-domains`` through the CLI against a mocked boto3 session."""
+    clients = {
+        "route53domains": _pages("Domains", *domain_pages),
+        "route53": _pages("HostedZones", *zone_pages),
+        "sts": MagicMock(),
+    }
+    with patch("aws_cloud_utilities.core.auth.boto3.Session") as session:
+        session.return_value.client.side_effect = lambda name, **_: clients[name]
+        result = CliRunner().invoke(
+            main,
+            ["--profile", "p1", "--region", "eu-west-1", "--output", output]
+            + ["route53", "list-domains"],
+            catch_exceptions=False,
+        )
+    assert result.exit_code == 0, result.output
+    return result.output, session
+
+
+class TestListDomains:
+    def test_json_rows_are_sorted_and_typed(self):
+        output, _ = _list_domains(
+            [[_summary("zulu.com"), _summary("Alpha.com", TransferLock=True)]],
+            [[_zone("alpha.com.")]],
+        )
+
+        assert json.loads(output) == [
+            {
+                "Domain": "Alpha.com",
+                "Expiry": "2027-03-04",
+                "AutoRenew": True,
+                "TransferLock": True,
+                "PublicZone": True,
+            },
+            {
+                "Domain": "zulu.com",
+                "Expiry": "2027-03-04",
+                "AutoRenew": True,
+                "TransferLock": False,
+                "PublicZone": False,
+            },
+        ]
+
+    def test_private_zone_does_not_count(self):
+        output, _ = _list_domains(
+            [[_summary("example.com")]], [[_zone("example.com.", private=True)]]
+        )
+
+        assert json.loads(output)[0]["PublicZone"] is False
+
+    def test_reads_every_page_of_domains_and_zones(self):
+        output, _ = _list_domains(
+            [[_summary("one.com")], [_summary("two.com")]],
+            [[_zone("two.com.")], [_zone("one.com.")]],
+        )
+
+        rows = json.loads(output)
+        assert [(r["Domain"], r["PublicZone"]) for r in rows] == [
+            ("one.com", True),
+            ("two.com", True),
+        ]
+
+    def test_classless_reverse_zone_does_not_abort_the_listing(self):
+        output, _ = _list_domains(
+            [[_summary("example.com")]], [[_zone("0/26.2.0.192.in-addr.arpa.")]]
+        )
+
+        assert json.loads(output)[0]["PublicZone"] is False
+
+    def test_missing_expiry_is_null(self):
+        output, _ = _list_domains([[_summary("example.com", expiry=None)]])
+
+        assert json.loads(output)[0]["Expiry"] is None
+
+    def test_csv_keeps_a_long_domain_on_one_row(self):
+        output, _ = _list_domains([[_summary(LONG_DOMAIN)]], output="csv")
+
+        assert list(csv.DictReader(io.StringIO(output))) == [
+            {
+                "Domain": LONG_DOMAIN,
+                "Expiry": "2027-03-04",
+                "AutoRenew": "True",
+                "TransferLock": "False",
+                "PublicZone": "False",
+            }
+        ]
+
+    def test_yaml_keeps_a_long_domain_parseable(self):
+        name = "a" * 63 + "." + "b" * 40 + ".com"
+
+        output, _ = _list_domains([[_summary(name)]], output="yaml")
+
+        assert yaml.safe_load(output)[0]["Domain"] == name
+
+    def test_table_has_title_and_values(self):
+        output, _ = _list_domains([[_summary("example.com")]], output="table")
+
+        assert "Route 53 Registered Domains" in output
+        assert "example.com" in output
+        assert "2027-03-04" in output
+
+    @pytest.mark.parametrize(
+        "output_format, expected",
+        [
+            ("json", "[]\n"),
+            ("yaml", "[]\n"),
+            ("csv", "Domain,Expiry,AutoRenew,TransferLock,PublicZone\n"),
+            ("table", "No registered domains found\n"),
+        ],
+    )
+    def test_no_domains(self, output_format, expected):
+        output, _ = _list_domains([[]], output=output_format)
+
+        assert output == expected
+
+    def test_uses_profile_and_pins_domains_to_us_east_1(self):
+        _, session = _list_domains([[]])
+
+        session.assert_called_once_with(profile_name="p1", region_name="eu-west-1")
+        regions = {
+            c.args[0]: c.kwargs.get("region_name")
+            for c in session.return_value.client.call_args_list
+        }
+        assert regions["route53domains"] == "us-east-1"
