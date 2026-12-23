@@ -1,8 +1,10 @@
-"""Route 53 domain and hosted zone migration between AWS accounts.
+"""Route 53 domain listing, and domain and zone migration between AWS accounts.
+
+``list-domains`` lists one profile's registered domains.
 
 Transferring a registered domain between AWS accounts does not move its hosted
 zone. The registrar keeps pointing at the old zone, so DNS keeps working, but
-the zone is orphaned in the source account. These commands do the full move:
+the zone is orphaned in the source account. The other commands do the full move:
 
     backup            snapshot every zone and registered domain in source
     transfer          offer the domain from source, accept it in destination
@@ -22,11 +24,12 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import click
+from botocore.exceptions import BotoCoreError, ClientError
 from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
-from ..core.utils import print_output
+from ..core.utils import create_rich_table, format_output, print_output
 
 console = Console()
 
@@ -37,6 +40,7 @@ MAX_POLLS = 120
 MAX_RETRIES = 10
 DOMAINS_REGION = "us-east-1"
 SOURCE_BOUND_FIELDS = ("HealthCheckId", "TrafficPolicyInstanceId", "CidrRoutingConfig")
+DOMAIN_COLUMNS = ("Domain", "Expiry", "AutoRenew", "TransferLock", "PublicZone")
 
 
 class Accounts:
@@ -310,14 +314,93 @@ def profile_options(func: Callable[..., None]) -> Callable[..., None]:
     return func
 
 
+def public_zone_names(route53: Any) -> Set[str]:
+    paginator = route53.get_paginator("list_hosted_zones")
+    return {
+        normalize_ns(zone["Name"])
+        for page in paginator.paginate()
+        for zone in page["HostedZones"]
+        if not zone["Config"].get("PrivateZone")
+    }
+
+
+def domain_row(summary: Dict[str, Any], zones: Set[str]) -> Dict[str, Any]:
+    expiry = summary.get("Expiry")
+    return {
+        "Domain": summary["DomainName"],
+        "Expiry": (
+            expiry.astimezone(timezone.utc).date().isoformat() if expiry else None
+        ),
+        "AutoRenew": summary.get("AutoRenew"),
+        "TransferLock": summary.get("TransferLock"),
+        "PublicZone": normalize_ns(summary["DomainName"]) in zones,
+    }
+
+
+def print_domain_rows(rows: List[Dict[str, Any]], output_format: str) -> None:
+    """Print domain rows without letting long domain names break the layout.
+
+    print_output wraps every format to the terminal width. A rich table wraps
+    inside its cells instead, and click.echo doesn't wrap at all.
+    """
+    if output_format == "table":
+        if rows:
+            cells = [
+                {k: "" if v is None else v for k, v in row.items()} for row in rows
+            ]
+            table = create_rich_table(cells, title="Route 53 Registered Domains")
+            table.columns[0].overflow = "fold"
+            console.print(table)
+        else:
+            console.print("[yellow]No registered domains found[/yellow]")
+        return
+    if output_format == "csv" and not rows:
+        click.echo(",".join(DOMAIN_COLUMNS))
+        return
+    text = format_output(rows, output_format).replace("\r\n", "\n")
+    click.echo(text.rstrip("\n"))
+
+
 @click.group(name="route53")
 def route53_group() -> None:
-    """Migrate Route 53 registered domains and hosted zones between accounts.
+    """List Route 53 registered domains and migrate them between accounts.
 
-    Run in order: backup, transfer, migrate-zone, then cleanup a couple of days
-    later. migration-status shows where each domain stands and what to run next.
+    To migrate, run in order: backup, transfer, migrate-zone, then cleanup a
+    couple of days later. migration-status shows where each domain stands and
+    what to run next.
     """
     pass
+
+
+@route53_group.command(name="list-domains")
+@click.pass_context
+def list_domains(ctx: click.Context) -> None:
+    """List registered domains and whether each has a public hosted zone.
+
+    Uses the global --profile option and looks for zones in that same account.
+    """
+    config: Config = ctx.obj["config"]
+    aws_auth: AWSAuth = ctx.obj["aws_auth"]
+    domains = aws_auth.get_client("route53domains", region_name=DOMAINS_REGION)
+    route53 = aws_auth.get_client("route53")
+    try:
+        summaries = [
+            summary
+            for page in domains.get_paginator("list_domains").paginate()
+            for summary in page["Domains"]
+        ]
+        zones = public_zone_names(route53)
+    except (ClientError, BotoCoreError) as e:
+        profile = config.aws_profile or "default"
+        raise click.ClickException(
+            f"Could not list domains with profile {profile}: {e}"
+        ) from e
+    rows = sorted(
+        (domain_row(summary, zones) for summary in summaries),
+        key=lambda row: normalize_ns(row["Domain"]),
+    )
+
+    print_domain_rows(rows, config.aws_output_format)
 
 
 @route53_group.command(name="migration-status")

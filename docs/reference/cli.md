@@ -1057,7 +1057,7 @@ aws-cloud-utilities rds troubleshoot-mysql DB_INSTANCE_IDENTIFIER [OPTIONS]
 
 ## `route53`
 
-Migrate Route 53 registered domains and hosted zones between accounts.
+List Route 53 registered domains and migrate them between accounts.
 
 ```bash
 aws-cloud-utilities route53 COMMAND
@@ -1089,6 +1089,14 @@ aws-cloud-utilities route53 cleanup DOMAINS [OPTIONS]
 | `--source-profile` | `TEXT` | **Required.** AWS profile of the account domains move out of |
 | `--dest-profile` | `TEXT` | **Required.** AWS profile of the account domains move into |
 | `--confirm` | flag | Skip the confirmation prompt |
+
+### `route53 list-domains`
+
+List registered domains and whether each has a public hosted zone.
+
+```bash
+aws-cloud-utilities route53 list-domains
+```
 
 ### `route53 migrate-zone`
 
