@@ -24,11 +24,12 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import click
+from botocore.exceptions import BotoCoreError, ClientError
 from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
-from ..core.utils import format_output, print_output
+from ..core.utils import create_rich_table, format_output, print_output
 
 console = Console()
 
@@ -337,21 +338,27 @@ def domain_row(summary: Dict[str, Any], zones: Set[str]) -> Dict[str, Any]:
 
 
 def print_domain_rows(rows: List[Dict[str, Any]], output_format: str) -> None:
-    """Print domain rows, keeping machine-readable output free of line wrapping.
+    """Print domain rows without letting long domain names break the layout.
 
-    print_output wraps CSV and YAML to the terminal width, which splits long
-    domain names, so those formats are written with click.echo instead.
+    print_output wraps every format to the terminal width. A rich table wraps
+    inside its cells instead, and click.echo doesn't wrap at all.
     """
     if output_format == "table":
         if rows:
-            print_output(rows, title="Route 53 Registered Domains")
+            cells = [
+                {k: "" if v is None else v for k, v in row.items()} for row in rows
+            ]
+            table = create_rich_table(cells, title="Route 53 Registered Domains")
+            table.columns[0].overflow = "fold"
+            console.print(table)
         else:
             console.print("[yellow]No registered domains found[/yellow]")
         return
     if output_format == "csv" and not rows:
         click.echo(",".join(DOMAIN_COLUMNS))
         return
-    click.echo(format_output(rows, output_format).rstrip("\r\n"))
+    text = format_output(rows, output_format).replace("\r\n", "\n")
+    click.echo(text.rstrip("\n"))
 
 
 @click.group(name="route53")
@@ -375,12 +382,19 @@ def list_domains(ctx: click.Context) -> None:
     config: Config = ctx.obj["config"]
     aws_auth: AWSAuth = ctx.obj["aws_auth"]
     domains = aws_auth.get_client("route53domains", region_name=DOMAINS_REGION)
-    summaries = [
-        summary
-        for page in domains.get_paginator("list_domains").paginate()
-        for summary in page["Domains"]
-    ]
-    zones = public_zone_names(aws_auth.get_client("route53"))
+    route53 = aws_auth.get_client("route53")
+    try:
+        summaries = [
+            summary
+            for page in domains.get_paginator("list_domains").paginate()
+            for summary in page["Domains"]
+        ]
+        zones = public_zone_names(route53)
+    except (ClientError, BotoCoreError) as e:
+        profile = config.aws_profile or "default"
+        raise click.ClickException(
+            f"Could not list domains with profile {profile}: {e}"
+        ) from e
     rows = sorted(
         (domain_row(summary, zones) for summary in summaries),
         key=lambda row: normalize_ns(row["Domain"]),

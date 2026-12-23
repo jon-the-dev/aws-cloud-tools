@@ -3,15 +3,17 @@
 import csv
 import io
 import json
+import re
 import stat
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import click
 import pytest
 import yaml
+from botocore.exceptions import ClientError
 from click.testing import CliRunner
 
 from aws_cloud_utilities.cli import main
@@ -1023,7 +1025,7 @@ def _list_domains(domain_pages, zone_pages=((),), output="json"):
 class TestListDomains:
     def test_json_rows_are_sorted_and_typed(self):
         output, _ = _list_domains(
-            [[_summary("zulu.com"), _summary("Alpha.com", TransferLock=True)]],
+            [[_summary("zulu.com"), _summary("Alpha.com", TransferLock=True, AutoRenew=False)]],
             [[_zone("alpha.com.")]],
         )
 
@@ -1031,7 +1033,7 @@ class TestListDomains:
             {
                 "Domain": "Alpha.com",
                 "Expiry": "2027-03-04",
-                "AutoRenew": True,
+                "AutoRenew": False,
                 "TransferLock": True,
                 "PublicZone": True,
             },
@@ -1095,18 +1097,59 @@ class TestListDomains:
 
         assert yaml.safe_load(output)[0]["Domain"] == name
 
-    def test_table_has_title_and_values(self):
-        output, _ = _list_domains([[_summary("example.com")]], output="table")
+    def test_expiry_is_the_utc_date(self):
+        expiry = datetime(2027, 3, 4, 20, tzinfo=timezone(timedelta(hours=-8)))
+
+        output, _ = _list_domains([[_summary("example.com", expiry=expiry)]])
+
+        assert json.loads(output)[0]["Expiry"] == "2027-03-05"
+
+    def test_table_keeps_columns_intact_for_a_long_domain(self):
+        output, _ = _list_domains(
+            [[_summary("my-company-marketing-site.com")]], output="table"
+        )
 
         assert "Route 53 Registered Domains" in output
-        last_row = [line for line in output.splitlines() if line.startswith("|")][-1]
-        assert [cell.strip() for cell in last_row.strip("|").split("|")] == [
-            "example.com",
-            "2027-03-04",
-            "True",
-            "False",
-            "False",
+        row = next(line for line in output.splitlines() if "2027-03-04" in line)
+        cells = [cell.strip() for cell in re.split(r"[│|]", row)]
+        assert cells[2:6] == ["2027-03-04", "True", "False", "False"]
+        name_cells = [
+            re.split(r"[│|]", line)[1].strip()
+            for line in output.splitlines()
+            if line[:1] in ("│", "|")
         ]
+        assert "".join(name_cells) == "my-company-marketing-site.com"
+
+    def test_csv_uses_one_line_ending(self):
+        rows = [{"Domain": "one.com"}, {"Domain": "two.com"}]
+
+        with patch.object(route53.click, "echo") as echo:
+            route53.print_domain_rows(rows, "csv")
+
+        assert echo.call_args.args[0] == "Domain\none.com\ntwo.com"
+
+    @pytest.mark.parametrize("failing", ["route53domains", "route53"])
+    def test_aws_error_is_one_line_naming_the_operation(self, failing):
+        denied = ClientError(
+            {"Error": {"Code": "AccessDenied", "Message": "nope"}}, "ListThings"
+        )
+        clients = {
+            "route53domains": _pages("Domains", [_summary("example.com")]),
+            "route53": _pages("HostedZones", []),
+        }
+        clients[failing].get_paginator.return_value.paginate.side_effect = denied
+        auth = MagicMock()
+        auth.get_client.side_effect = lambda name, **_: clients[name]
+
+        result = CliRunner().invoke(
+            route53_group,
+            ["list-domains"],
+            obj={"config": Config(), "aws_auth": auth},
+        )
+
+        assert result.exit_code == 1
+        assert isinstance(result.exception, SystemExit)
+        assert "ListThings" in result.output and "AccessDenied" in result.output
 
     @pytest.mark.parametrize(
         "output_format, expected",
