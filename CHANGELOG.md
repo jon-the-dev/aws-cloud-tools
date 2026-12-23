@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `route53 list-domains` lists the registered domains of one profile with expiry,
+  auto-renew, transfer lock, and whether the account has a matching public hosted
+  zone. Refs #313.
 - `route53` command group for moving a registered domain and its hosted zone
   to another AWS account: `migration-status`, `backup`, `transfer`,
   `migrate-zone`, and `cleanup`. The domain transfer does not move the zone on

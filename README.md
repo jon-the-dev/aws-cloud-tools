@@ -244,6 +244,7 @@ Every command group and its operations. Invoke as
 
 ### route53
 
+- `list-domains` — List registered domains with expiry, auto-renew, transfer lock, and public zone presence
 - `migration-status` — Show where each domain and hosted zone stands and which step is next
 - `backup` — Snapshot every hosted zone and registered domain in the source account
 - `transfer` — Transfer domain registration from the source account to the destination account
