@@ -1110,15 +1110,15 @@ class TestListDomains:
         )
 
         assert "Route 53 Registered Domains" in output
-        row = next(line for line in output.splitlines() if "2027-03-04" in line)
-        cells = [cell.strip() for cell in re.split(r"[│|]", row)]
-        assert cells[2:6] == ["2027-03-04", "True", "False", "False"]
-        name_cells = [
-            re.split(r"[│|]", line)[1].strip()
-            for line in output.splitlines()
+        lines = output.splitlines()
+        first = next(i for i, line in enumerate(lines) if "2027-03-04" in line)
+        rows = [
+            [cell.strip() for cell in re.split(r"[│|]", line)]
+            for line in lines[first:]
             if line[:1] in ("│", "|")
         ]
-        assert "".join(name_cells) == "my-company-marketing-site.com"
+        assert rows[0][2:6] == ["2027-03-04", "True", "False", "False"]
+        assert "".join(row[1] for row in rows) == "my-company-marketing-site.com"
 
     def test_csv_uses_one_line_ending(self):
         rows = [{"Domain": "one.com"}, {"Domain": "two.com"}]
