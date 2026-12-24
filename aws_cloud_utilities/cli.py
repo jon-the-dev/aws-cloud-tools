@@ -6,7 +6,7 @@ from typing import Optional
 
 import click
 from rich.console import Console
-from rich.traceback import install
+from rich.traceback import Traceback, install
 
 from . import __version__
 from .commands import (
@@ -276,8 +276,8 @@ def handle_exception(exc_type, exc_value, exc_traceback):
         console.print(f"[red]Error:[/red] {exc_value}")
         sys.exit(1)
     else:
-        # Use rich traceback for unexpected errors
-        console.print_exception()
+        # Not print_exception(): it needs an active except block, and hooks run after it
+        console.print(Traceback.from_exception(exc_type, exc_value, exc_traceback))
         sys.exit(1)
 
 

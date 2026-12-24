@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own, so `migrate-zone` recreates the zone, copies its records, and
   repoints the registrar. Refs #314.
 
+### Fixed
+
+- `route53` commands print a one-line error when AWS rejects a call or can't be
+  reached, instead of a traceback. The per-domain commands name the domain. Refs #327.
+- An unexpected error in any command prints its own traceback. The global exception
+  handler used to crash and print an unrelated `ValueError` first. Refs #327.
+
 ## [2.1.5] - 2026-08-05
 
 ### Fixed
