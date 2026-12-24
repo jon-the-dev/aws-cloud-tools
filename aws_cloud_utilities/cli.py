@@ -5,8 +5,7 @@ import sys
 from typing import Optional
 
 import click
-from rich.console import Console
-from rich.traceback import install
+from rich.traceback import Traceback, install
 
 from . import __version__
 from .commands import (
@@ -34,11 +33,11 @@ from .commands import (
 from .core.auth import AWSAuth
 from .core.config import Config
 from .core.exceptions import AWSCloudUtilitiesError, AWSError, ConfigurationError
+from .core.utils import console
 
 # Install rich traceback handler
 install(show_locals=True)
 
-console = Console()
 logger = logging.getLogger(__name__)
 
 
@@ -54,7 +53,7 @@ class AWSCloudUtilitiesCLI:
         self,
         profile: Optional[str] = None,
         region: Optional[str] = None,
-        output_format: str = "table",
+        output_format: Optional[str] = None,
         verbose: bool = False,
         debug: bool = False,
         config_file: Optional[str] = None,
@@ -64,9 +63,9 @@ class AWSCloudUtilitiesCLI:
         Args:
             profile: AWS profile name
             region: AWS region
-            output_format: Output format
-            verbose: Enable verbose output
-            debug: Enable debug mode
+            output_format: Output format, or None to use the configured one
+            verbose: Enable verbose output, even if the configuration does not
+            debug: Enable debug mode, even if the configuration does not
             config_file: Configuration file path
         """
         # Load configuration
@@ -75,9 +74,11 @@ class AWSCloudUtilitiesCLI:
             aws_profile=profile,
             aws_region=region,
             aws_output_format=output_format,
-            verbose=verbose,
-            debug=debug,
+            verbose=verbose or None,
+            debug=debug or None,
         )
+
+        console.stderr = self.config.aws_output_format != "table"
 
         # Set up logging
         self.config.setup_logging()
@@ -87,7 +88,7 @@ class AWSCloudUtilitiesCLI:
             profile_name=self.config.aws_profile, region_name=self.config.aws_region
         )
 
-        if verbose or debug:
+        if self.config.verbose or self.config.debug:
             console.print(f"[dim]Configuration: {self.config}[/dim]")
             console.print(f"[dim]AWS Auth: {self.aws_auth}[/dim]")
 
@@ -102,8 +103,7 @@ cli_instance = AWSCloudUtilitiesCLI()
 @click.option(
     "--output",
     type=click.Choice(["table", "json", "yaml", "csv"]),
-    default="table",
-    help="Output format",
+    help="Output format (default: AWS_OUTPUT_FORMAT, or table)",
 )
 @click.option("--verbose", is_flag=True, help="Enable verbose output")
 @click.option("--debug", is_flag=True, help="Enable debug mode")
@@ -114,7 +114,7 @@ def main(
     ctx: click.Context,
     profile: Optional[str],
     region: Optional[str],
-    output: str,
+    output: Optional[str],
     verbose: bool,
     debug: bool,
     config: Optional[str],
@@ -276,8 +276,8 @@ def handle_exception(exc_type, exc_value, exc_traceback):
         console.print(f"[red]Error:[/red] {exc_value}")
         sys.exit(1)
     else:
-        # Use rich traceback for unexpected errors
-        console.print_exception()
+        # Not print_exception(): it needs an active except block, and hooks run after it
+        console.print(Traceback.from_exception(exc_type, exc_value, exc_traceback))
         sys.exit(1)
 
 

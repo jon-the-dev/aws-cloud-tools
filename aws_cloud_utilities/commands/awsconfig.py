@@ -11,12 +11,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import click
-from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    console,
     get_timestamp,
     parallel_execute,
     print_output,
@@ -24,7 +24,6 @@ from ..core.utils import (
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 # Resource types to check for compliance
 SUPPORTED_RESOURCE_TYPES = [

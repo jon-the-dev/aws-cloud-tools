@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import click
-from rich.console import Console
 from rich.progress import (
     Progress,
     SpinnerColumn,
@@ -18,13 +17,14 @@ from rich.progress import (
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    ask_confirmation,
+    console,
     get_timestamp,
     print_output,
     save_to_file,
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="ecr")
@@ -507,7 +507,7 @@ def delete_repository(
 
         # Confirmation
         if not confirm:
-            if not click.confirm(
+            if not ask_confirmation(
                 f"\nAre you sure you want to delete repository '{repository_name}'?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")
@@ -566,14 +566,14 @@ def get_login(ctx: click.Context, region: Optional[str], print_command: bool) ->
 
         if print_command:
             console.print("[blue]Docker login command:[/blue]")
-            console.print(f"echo '{password}' | {login_command}")
+            click.echo(f"echo '{password}' | {login_command}")
         else:
             if not shutil.which("docker"):
                 console.print(
                     "[red]Docker is not installed or not available in PATH[/red]"
                 )
                 console.print("[blue]Manual login command:[/blue]")
-                console.print(f"echo '{password}' | {login_command}")
+                click.echo(f"echo '{password}' | {login_command}")
                 return
 
             # Execute docker login

@@ -5,14 +5,18 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import click
-from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
-from ..core.utils import get_timestamp, parallel_execute, print_output, save_to_file
+from ..core.utils import (
+    console,
+    get_timestamp,
+    parallel_execute,
+    print_output,
+    save_to_file,
+)
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="bedrock")

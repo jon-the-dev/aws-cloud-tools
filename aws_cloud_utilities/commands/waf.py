@@ -8,21 +8,20 @@ to help identify whether blocks are due to WAF rules, application issues, or end
 
 import logging
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import boto3
 import click
 from botocore.exceptions import BotoCoreError, ClientError
-from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.exceptions import AWSError
-from ..core.utils import get_timestamp, print_output, save_to_file
+from ..core.utils import console, get_timestamp, print_output, save_to_file
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 class WAFAnalyzer:
@@ -126,10 +125,11 @@ def list_web_acls(ctx: click.Context, scope: str, output_file: Optional[str]):
             "timestamp": get_timestamp(),
         }
 
-        print_output(output_data, config.output_format)
+        print_output(output_data, config.aws_output_format)
 
         if output_file:
-            save_to_file(output_data, output_file, config.output_format)
+            file_format = Path(output_file).suffix.lstrip(".") or "json"
+            save_to_file(output_data, output_file, file_format)
             console.print(f"[green]Output saved to: {output_file}[/green]")
 
     except Exception as e:
@@ -232,10 +232,11 @@ def get_waf_stats(
         else:
             stats["analysis"] = ["WAF appears to be functioning normally"]
 
-        print_output(stats, config.output_format)
+        print_output(stats, config.aws_output_format)
 
         if output_file:
-            save_to_file(stats, output_file, config.output_format)
+            file_format = Path(output_file).suffix.lstrip(".") or "json"
+            save_to_file(stats, output_file, file_format)
             console.print(f"[green]Output saved to: {output_file}[/green]")
 
     except Exception as e:
@@ -348,10 +349,11 @@ def troubleshoot_waf(
         if not report["recommendations"]:
             report["recommendations"].append("WAF appears to be functioning normally")
 
-        print_output(report, config.output_format)
+        print_output(report, config.aws_output_format)
 
         if output_file:
-            save_to_file(report, output_file, config.output_format)
+            file_format = Path(output_file).suffix.lstrip(".") or "json"
+            save_to_file(report, output_file, file_format)
             console.print(
                 f"[green]Troubleshooting report saved to: {output_file}[/green]"
             )

@@ -17,7 +17,7 @@ Global options precede the command name. Command options follow it.
 |---|---|---|
 | `--profile` | `TEXT` | AWS profile to use |
 | `--region` | `TEXT` | AWS region |
-| `--output` | `table` \| `json` \| `yaml` \| `csv` | Output format |
+| `--output` | `table` \| `json` \| `yaml` \| `csv` | Output format (default: AWS_OUTPUT_FORMAT, or table) |
 | `--verbose` | flag | Enable verbose output |
 | `--debug` | flag | Enable debug mode |
 | `--config` | `TEXT` | Configuration file path |
@@ -54,6 +54,16 @@ See [Configuration](../getting-started/configuration.md).
 | `json` | Piping into `jq` or other tooling |
 | `yaml` | Configuration and diffing |
 | `csv` | Spreadsheets |
+
+With `json`, `yaml`, and `csv`, stdout carries only data. Status messages, errors, prompts, and
+progress bars go to stderr, so redirecting stdout gives you a clean file:
+
+```bash
+aws-cloud-utilities --output json iam list-roles > roles.json
+```
+
+Commands that report several sections print one document per section, one after another. `jq` reads
+a JSON stream like that directly; `json.load` in Python does not.
 
 `--output` sets what is printed. `--output-file` (available on many commands) writes to disk and
 picks its format from the file extension. They are independent.

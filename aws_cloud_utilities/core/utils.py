@@ -3,11 +3,13 @@
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import redirect_stdout
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 import boto3
+import click
 import yaml
 from botocore.exceptions import ClientError
 from rich.console import Console
@@ -18,6 +20,9 @@ from tabulate import tabulate
 from .exceptions import AWSError
 
 logger = logging.getLogger(__name__)
+
+# Every module prints through this console. The CLI points it at stderr when the
+# output format is json, yaml, or csv, which leaves stdout to print_output().
 console = Console()
 
 
@@ -77,6 +82,13 @@ def get_all_regions(service_name: str = "ec2") -> List[str]:
         ]
 
 
+def _csv_value(value: Any) -> Any:
+    """Write nested data in a csv cell as JSON rather than as a Python repr."""
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, default=str)
+    return value
+
+
 def format_output(
     data: Any, output_format: str = "table", headers: Optional[List[str]] = None
 ) -> str:
@@ -95,14 +107,20 @@ def format_output(
     elif output_format == "yaml":
         return yaml.dump(data, default_flow_style=False)
     elif output_format == "csv":
-        if isinstance(data, list) and data and isinstance(data[0], dict):
+        rows = [data] if isinstance(data, dict) else data
+        if rows == []:
+            return ""
+        if isinstance(rows, list) and isinstance(rows[0], dict):
             import csv
             import io
 
             output = io.StringIO()
-            writer = csv.DictWriter(output, fieldnames=data[0].keys())
+            columns = list(dict.fromkeys(key for row in rows for key in row))
+            writer = csv.DictWriter(output, fieldnames=columns, lineterminator="\n")
             writer.writeheader()
-            writer.writerows(data)
+            writer.writerows(
+                {key: _csv_value(value) for key, value in row.items()} for row in rows
+            )
             return output.getvalue()
         else:
             return str(data)
@@ -123,33 +141,48 @@ def format_output(
         return str(data)
 
 
+def ask_confirmation(prompt: str) -> bool:
+    """Ask a yes/no question on the same stream as other status text.
+
+    click.confirm(err=True) isn't enough: on Windows, and on every platform in
+    older Click versions, it still writes part of the prompt to stdout.
+    """
+    with redirect_stdout(console.file):
+        return click.confirm(prompt)
+
+
+def print_json(data: Any) -> None:
+    """Print data to stdout as JSON, whatever the output format is."""
+    Console().print_json(json.dumps(data, default=str))
+
+
 def print_output(
     data: Any,
     output_format: str = "table",
     headers: Optional[List[str]] = None,
     title: Optional[str] = None,
 ) -> None:
-    """Print formatted output to console.
+    """Print formatted output to stdout.
 
     Args:
         data: Data to print
         output_format: Output format
         headers: Table headers
-        title: Optional title
+        title: Optional title, shown only for tables
     """
-    if title:
-        console.print(f"\n[bold blue]{title}[/bold blue]")
+    if output_format == "json":
+        print_json(data)
+        return
 
     formatted_output = format_output(data, output_format, headers)
 
     if output_format == "table":
+        if title:
+            console.print(f"\n[bold blue]{title}[/bold blue]")
         console.print(formatted_output)
-    else:
-        (
-            console.print_json(formatted_output)
-            if output_format == "json"
-            else console.print(formatted_output)
-        )
+    elif formatted_output:
+        # Not console.print(): it wraps lines at the terminal width
+        click.echo(formatted_output.rstrip("\n"))
 
 
 def create_rich_table(

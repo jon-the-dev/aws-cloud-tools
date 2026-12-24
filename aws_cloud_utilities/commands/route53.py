@@ -19,19 +19,17 @@ import copy
 import json
 import os
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 import click
 from botocore.exceptions import BotoCoreError, ClientError
-from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
-from ..core.utils import create_rich_table, format_output, print_output
-
-console = Console()
+from ..core.utils import ask_confirmation, console, create_rich_table, print_output
 
 MAX_BATCH_ELEMENTS = 1000
 MAX_BATCH_CHARS = 32000
@@ -71,6 +69,15 @@ class Accounts:
 
     def dest_account_id(self) -> str:
         return self._dst.get_account_id()
+
+
+@contextmanager
+def aws_errors(context: str) -> Iterator[None]:
+    """Turn AWS failures into a one-line CLI error that starts with ``context``."""
+    try:
+        yield
+    except (ClientError, BotoCoreError) as e:
+        raise click.ClickException(f"{context}: {e}") from e
 
 
 def normalize_ns(name: str) -> str:
@@ -340,8 +347,8 @@ def domain_row(summary: Dict[str, Any], zones: Set[str]) -> Dict[str, Any]:
 def print_domain_rows(rows: List[Dict[str, Any]], output_format: str) -> None:
     """Print domain rows without letting long domain names break the layout.
 
-    print_output wraps every format to the terminal width. A rich table wraps
-    inside its cells instead, and click.echo doesn't wrap at all.
+    print_output wraps tables to the terminal width. A rich table wraps inside
+    its cells instead.
     """
     if output_format == "table":
         if rows:
@@ -357,8 +364,7 @@ def print_domain_rows(rows: List[Dict[str, Any]], output_format: str) -> None:
     if output_format == "csv" and not rows:
         click.echo(",".join(DOMAIN_COLUMNS))
         return
-    text = format_output(rows, output_format).replace("\r\n", "\n")
-    click.echo(text.rstrip("\n"))
+    print_output(rows, output_format)
 
 
 @click.group(name="route53")
@@ -383,18 +389,14 @@ def list_domains(ctx: click.Context) -> None:
     aws_auth: AWSAuth = ctx.obj["aws_auth"]
     domains = aws_auth.get_client("route53domains", region_name=DOMAINS_REGION)
     route53 = aws_auth.get_client("route53")
-    try:
+    profile = config.aws_profile or "default"
+    with aws_errors(f"Could not list domains with profile {profile}"):
         summaries = [
             summary
             for page in domains.get_paginator("list_domains").paginate()
             for summary in page["Domains"]
         ]
         zones = public_zone_names(route53)
-    except (ClientError, BotoCoreError) as e:
-        profile = config.aws_profile or "default"
-        raise click.ClickException(
-            f"Could not list domains with profile {profile}: {e}"
-        ) from e
     rows = sorted(
         (domain_row(summary, zones) for summary in summaries),
         key=lambda row: normalize_ns(row["Domain"]),
@@ -413,21 +415,23 @@ def migration_status(
     config: Config = ctx.obj["config"]
     accounts = Accounts(source_profile, dest_profile)
 
-    in_src = registered_domains(accounts.domains_src)
-    in_dst = registered_domains(accounts.domains_dst)
-    rows = []
-    for domain in sorted(in_src | in_dst):
-        registered_in = "source" if domain in in_src else "dest"
-        zone_in_src = find_zone(accounts.route53_src, domain) is not None
-        zone_in_dst = find_zone(accounts.route53_dst, domain) is not None
-        rows.append(
-            {
-                "Domain": domain,
-                "Registered": registered_in,
-                "Zone": zone_location(zone_in_src, zone_in_dst),
-                "Next": next_step(registered_in, zone_in_src, zone_in_dst),
-            }
-        )
+    context = f"Could not read migration status for {source_profile} and {dest_profile}"
+    with aws_errors(context):
+        in_src = registered_domains(accounts.domains_src)
+        in_dst = registered_domains(accounts.domains_dst)
+        rows = []
+        for domain in sorted(in_src | in_dst):
+            registered_in = "source" if domain in in_src else "dest"
+            zone_in_src = find_zone(accounts.route53_src, domain) is not None
+            zone_in_dst = find_zone(accounts.route53_dst, domain) is not None
+            rows.append(
+                {
+                    "Domain": domain,
+                    "Registered": registered_in,
+                    "Zone": zone_location(zone_in_src, zone_in_dst),
+                    "Next": next_step(registered_in, zone_in_src, zone_in_dst),
+                }
+            )
 
     print_output(
         rows, output_format=config.aws_output_format, title="Route 53 Migration Status"
@@ -463,34 +467,35 @@ def backup(ctx: click.Context, source_profile: str, output_dir: Optional[str]) -
     out.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(out, 0o700)
 
-    zones = [
-        z
-        for page in route53.get_paginator("list_hosted_zones").paginate()
-        for z in page["HostedZones"]
-    ]
-    for zone in zones:
-        zone_id = zone_id_of(zone)
-        detail = route53.get_hosted_zone(Id=zone_id)
-        payload = {
-            "zone": zone,
-            "delegation_set": detail.get("DelegationSet"),
-            "vpcs": detail.get("VPCs", []),
-            "records": list_records(route53, zone_id),
-        }
-        path = out / f"{zone['Name'].rstrip('.')}.{zone_id}.json"
-        write_private(path, json.dumps(payload, indent=2, default=str))
-        console.print(
-            f"  {zone['Name']:<30} {len(payload['records']):>4} records -> {path.name}"
-        )
+    with aws_errors(f"Could not back up {source_profile} to {out}"):
+        zones = [
+            z
+            for page in route53.get_paginator("list_hosted_zones").paginate()
+            for z in page["HostedZones"]
+        ]
+        for zone in zones:
+            zone_id = zone_id_of(zone)
+            detail = route53.get_hosted_zone(Id=zone_id)
+            payload = {
+                "zone": zone,
+                "delegation_set": detail.get("DelegationSet"),
+                "vpcs": detail.get("VPCs", []),
+                "records": list_records(route53, zone_id),
+            }
+            path = out / f"{zone['Name'].rstrip('.')}.{zone_id}.json"
+            write_private(path, json.dumps(payload, indent=2, default=str))
+            console.print(
+                f"  {zone['Name']:<30} {len(payload['records']):>4} records -> {path.name}"
+            )
 
-    details = []
-    for name in sorted(registered_domains(domains)):
-        detail = domains.get_domain_detail(DomainName=name)
-        detail.pop("ResponseMetadata", None)
-        details.append(detail)
-    write_private(
-        out / "registered-domains.json", json.dumps(details, indent=2, default=str)
-    )
+        details = []
+        for name in sorted(registered_domains(domains)):
+            detail = domains.get_domain_detail(DomainName=name)
+            detail.pop("ResponseMetadata", None)
+            details.append(detail)
+        write_private(
+            out / "registered-domains.json", json.dumps(details, indent=2, default=str)
+        )
     console.print(
         f"[green]Backed up {len(zones)} zones and {len(details)} registered domains "
         f"to {out}[/green]"
@@ -521,9 +526,10 @@ def transfer(
 
     for domain in map(normalize_domain, domains):
         console.print(f"[blue]== {domain}: transfer to {dest_account}[/blue]")
-        offer = accounts.domains_src.transfer_domain_to_another_aws_account(
-            DomainName=domain, AccountId=dest_account
-        )
+        with aws_errors(f"{domain}: transfer failed"):
+            offer = accounts.domains_src.transfer_domain_to_another_aws_account(
+                DomainName=domain, AccountId=dest_account
+            )
         state_path = save_transfer_state(
             root,
             domain,
@@ -616,7 +622,8 @@ def migrate_zone(
     accounts = Accounts(source_profile, dest_profile)
     for domain in map(normalize_domain, domains):
         console.print(f"[blue]== {domain}: migrate hosted zone[/blue]")
-        _migrate_one_zone(accounts, domain)
+        with aws_errors(f"{domain}: zone migration failed"):
+            _migrate_one_zone(accounts, domain)
 
 
 def _check_cleanup_safe(
@@ -686,19 +693,23 @@ def cleanup(
     """
     accounts = Accounts(source_profile, dest_profile)
     for domain in map(normalize_domain, domains):
-        src_zone, leftovers = _check_cleanup_safe(accounts, domain)
+        with aws_errors(f"{domain}: cleanup check failed, nothing deleted"):
+            src_zone, leftovers = _check_cleanup_safe(accounts, domain)
         src_zone_id = zone_id_of(src_zone)
         if not confirm:
             console.print(
                 f"[red]This will permanently delete zone {src_zone_id} ({domain}) "
                 f"and its {len(leftovers)} records from {source_profile}.[/red]"
             )
-            if not click.confirm(f"Delete the source zone for {domain}?"):
+            if not ask_confirmation(f"Delete the source zone for {domain}?"):
                 console.print("[yellow]Skipped[/yellow]")
                 continue
-        if leftovers:
-            change_in_batches(accounts.route53_src, src_zone_id, "DELETE", leftovers)
-        accounts.route53_src.delete_hosted_zone(Id=src_zone_id)
+        with aws_errors(f"{domain}: deleting source zone {src_zone_id} failed"):
+            if leftovers:
+                change_in_batches(
+                    accounts.route53_src, src_zone_id, "DELETE", leftovers
+                )
+            accounts.route53_src.delete_hosted_zone(Id=src_zone_id)
         console.print(
             f"[green]== {domain}: deleted source zone {src_zone_id} "
             f"({len(leftovers)} records)[/green]"
