@@ -16,7 +16,7 @@ We welcome contributions to AWS Cloud Utilities v2! This guide will help you get
 ```bash
 # Clone the repository
 git clone https://github.com/jon-the-dev/aws-cloud-tools.git
-cd aws-cloud-tools/v2
+cd aws-cloud-tools
 
 # Create virtual environment
 python -m venv venv
@@ -24,9 +24,6 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 
 # Install in development mode
 pip install -e ".[dev]"
-
-# Install pre-commit hooks
-pre-commit install
 ```
 
 ### Development Script
@@ -41,7 +38,6 @@ This script will:
 - Create a virtual environment
 - Install the package in development mode
 - Install development dependencies
-- Set up pre-commit hooks
 - Run initial tests
 
 ## Project Structure

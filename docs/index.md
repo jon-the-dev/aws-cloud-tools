@@ -15,12 +15,12 @@ A unified command-line toolkit for AWS operations with enhanced functionality. T
 ## 🚀 Quick Start
 
 ```bash
-# Install from PyPI (when published)
+# Install from PyPI
 pip install aws-cloud-utilities
 
 # Install from source
 git clone https://github.com/jon-the-dev/aws-cloud-tools.git
-cd aws-cloud-tools/v2
+cd aws-cloud-tools
 pip install -e .
 ```
 

@@ -17,9 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `migrate-zone`, and `cleanup`. The domain transfer does not move the zone on
   its own, so `migrate-zone` recreates the zone, copies its records, and
   repoints the registrar. Refs #314.
+- `LICENSE` file with the MIT text the package metadata already declared.
 
 ### Fixed
 
+- README and install docs pointed at a `v2/` directory and a `pre-commit`
+  config that don't exist, and the README listed the `support` group as
+  `trusted-advisor`. The table of commands that write to AWS was missing twelve
+  commands, including `route53`. Refs #292.
 - `AWS_OUTPUT_FORMAT`, `VERBOSE`, and `DEBUG` were ignored, whether exported or set
   in a config file, because the matching command-line options always overrode them.
   This also applied to the output format saved by `configure`. Refs #325.

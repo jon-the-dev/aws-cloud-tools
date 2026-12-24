@@ -12,9 +12,6 @@ This guide covers different ways to install AWS Cloud Utilities v2.
 
 ### From PyPI (Recommended)
 
-!!! note "Coming Soon"
-    PyPI installation will be available once the package is published.
-
 ```bash
 pip install aws-cloud-utilities
 ```
@@ -26,7 +23,7 @@ For the latest features or development:
 ```bash
 # Clone the repository
 git clone https://github.com/jon-the-dev/aws-cloud-tools.git
-cd aws-cloud-tools/v2
+cd aws-cloud-tools
 
 # Install in development mode
 pip install -e .
@@ -37,7 +34,7 @@ pip install -e .
 For quick development setup:
 
 ```bash
-cd aws-cloud-tools/v2
+cd aws-cloud-tools
 ./install_dev.sh
 ```
 
@@ -45,7 +42,6 @@ This script will:
 - Create a virtual environment (if needed)
 - Install the package in development mode
 - Install development dependencies
-- Set up pre-commit hooks
 
 ## Verify Installation
 

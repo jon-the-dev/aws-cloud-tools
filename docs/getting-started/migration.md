@@ -109,7 +109,7 @@ aws-cloud-utilities awsconfig compliance-status --compliance-type NON_COMPLIANT
 ### 1. Install v2
 
 ```bash
-cd aws-cloud-tools/v2
+cd aws-cloud-tools
 pip install -e .
 ```
 
@@ -317,7 +317,7 @@ Update one automation script at a time and test thoroughly.
 1. **Command not found**
    ```bash
    # Ensure v2 is installed
-   pip install -e /path/to/aws-cloud-tools/v2
+   pip install -e /path/to/aws-cloud-tools
    ```
 
 2. **Different output format**
