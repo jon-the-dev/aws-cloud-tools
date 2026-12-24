@@ -1,14 +1,10 @@
 """Tests for CLI functionality."""
 
-<<<<<<< HEAD
-import sys
-
-=======
 import os
+import sys
 from unittest.mock import patch
 
 import click
->>>>>>> origin/main
 import pytest
 from click.testing import CliRunner
 
@@ -41,33 +37,6 @@ def test_account_help():
     assert "Account information" in result.output
 
 
-<<<<<<< HEAD
-class TestHandleException:
-    """Python calls sys.excepthook after the except block has ended."""
-
-    def _handle(self, error):
-        try:
-            raise error
-        except BaseException:
-            exc_info = sys.exc_info()
-        with pytest.raises(SystemExit) as exit_info:
-            handle_exception(*exc_info)
-        assert exit_info.value.code == 1
-
-    def test_unexpected_error_prints_one_traceback(self, capsys):
-        self._handle(RuntimeError("boom"))
-
-        output = "".join(capsys.readouterr())
-        assert output.count("Traceback") == 1
-        assert "RuntimeError: boom" in output
-
-    def test_known_error_prints_one_line(self, capsys):
-        self._handle(AWSError("no access"))
-
-        output = "".join(capsys.readouterr())
-        assert "no access" in output
-        assert "Traceback" not in output
-=======
 class TestSettingPrecedence:
     """Flags beat environment variables and config files, which beat defaults."""
 
@@ -132,4 +101,30 @@ class TestSettingPrecedence:
             getattr(self._config(f"--{name}", env={name.upper(): "false"}), name)
             is True
         )
->>>>>>> origin/main
+
+
+class TestHandleException:
+    """Python calls sys.excepthook after the except block has ended."""
+
+    def _handle(self, error):
+        try:
+            raise error
+        except BaseException:
+            exc_info = sys.exc_info()
+        with pytest.raises(SystemExit) as exit_info:
+            handle_exception(*exc_info)
+        assert exit_info.value.code == 1
+
+    def test_unexpected_error_prints_one_traceback(self, capsys):
+        self._handle(RuntimeError("boom"))
+
+        output = "".join(capsys.readouterr())
+        assert output.count("Traceback") == 1
+        assert "RuntimeError: boom" in output
+
+    def test_known_error_prints_one_line(self, capsys):
+        self._handle(AWSError("no access"))
+
+        output = "".join(capsys.readouterr())
+        assert "no access" in output
+        assert "Traceback" not in output
