@@ -46,3 +46,23 @@ Both checks run in the `docs` job of `.github/workflows/ci.yml` and again before
 - Include examples in documentation
 - Docstrings on Click commands become user-facing `--help` text and flow into the generated docs.
   Write them accordingly, and keep the `Examples:` block in `aws_cloud_utilities/cli.py` valid.
+
+## Deployment
+
+<!-- deploy-skill: managed. Regenerate with `/deploy <env> --reconfigure`. -->
+
+### prod
+
+Publishing a GitHub release runs `.github/workflows/publish.yml`, which uploads to PyPI. The docs site
+deploys by itself on every push to `main`.
+
+Requires: `gh` signed in, and `main` checked out and up to date with the version already bumped in
+`pyproject.toml` and `aws_cloud_utilities/__init__.py` and dated in `CHANGELOG.md`, all merged through
+a PR. PyPI never accepts the same version twice. See `docs/development/publishing.md`.
+
+```bash
+V=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml) && gh release create "v$V" --target "$(git rev-parse HEAD)" --title "v$V" --notes "See CHANGELOG.md for release notes."
+sleep 15 && gh run watch "$(gh run list --workflow publish.yml --limit 1 --json databaseId -q '.[0].databaseId')" --exit-status
+```
+
+Validate: `curl -fsS "https://pypi.org/pypi/aws-cloud-utilities/$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)/json"`
