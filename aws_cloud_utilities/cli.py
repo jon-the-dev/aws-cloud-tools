@@ -5,7 +5,6 @@ import sys
 from typing import Optional
 
 import click
-from rich.console import Console
 from rich.traceback import Traceback, install
 
 from . import __version__
@@ -34,11 +33,11 @@ from .commands import (
 from .core.auth import AWSAuth
 from .core.config import Config
 from .core.exceptions import AWSCloudUtilitiesError, AWSError, ConfigurationError
+from .core.utils import console
 
 # Install rich traceback handler
 install(show_locals=True)
 
-console = Console()
 logger = logging.getLogger(__name__)
 
 
@@ -78,6 +77,8 @@ class AWSCloudUtilitiesCLI:
             verbose=verbose or None,
             debug=debug or None,
         )
+
+        console.stderr = self.config.aws_output_format != "table"
 
         # Set up logging
         self.config.setup_logging()

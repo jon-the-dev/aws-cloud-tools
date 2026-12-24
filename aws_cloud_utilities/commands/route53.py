@@ -26,13 +26,10 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 import click
 from botocore.exceptions import BotoCoreError, ClientError
-from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
-from ..core.utils import create_rich_table, format_output, print_output
-
-console = Console()
+from ..core.utils import console, create_rich_table, print_output
 
 MAX_BATCH_ELEMENTS = 1000
 MAX_BATCH_CHARS = 32000
@@ -350,8 +347,8 @@ def domain_row(summary: Dict[str, Any], zones: Set[str]) -> Dict[str, Any]:
 def print_domain_rows(rows: List[Dict[str, Any]], output_format: str) -> None:
     """Print domain rows without letting long domain names break the layout.
 
-    print_output wraps every format to the terminal width. A rich table wraps
-    inside its cells instead, and click.echo doesn't wrap at all.
+    print_output wraps tables to the terminal width. A rich table wraps inside
+    its cells instead.
     """
     if output_format == "table":
         if rows:
@@ -367,8 +364,7 @@ def print_domain_rows(rows: List[Dict[str, Any]], output_format: str) -> None:
     if output_format == "csv" and not rows:
         click.echo(",".join(DOMAIN_COLUMNS))
         return
-    text = format_output(rows, output_format).replace("\r\n", "\n")
-    click.echo(text.rstrip("\n"))
+    print_output(rows, output_format)
 
 
 @click.group(name="route53")

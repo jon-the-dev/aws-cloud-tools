@@ -1,26 +1,25 @@
 """AWS CloudFormation management and backup commands."""
 
-import json
 import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import click
-from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    console,
     ensure_directory,
     get_detailed_timestamp,
     parallel_execute,
+    print_json,
     print_output,
     save_to_file,
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="cloudformation")
@@ -353,10 +352,7 @@ def stack_details(
                 template_body = template_response.get("TemplateBody", {})
 
                 console.print("\n[bold]Stack Template:[/bold]")
-                if config.aws_output_format == "json":
-                    console.print_json(json.dumps(template_body, indent=2, default=str))
-                else:
-                    console.print(json.dumps(template_body, indent=2, default=str))
+                print_json(template_body)
 
             except Exception as e:
                 console.print(f"[yellow]Could not retrieve template: {e}[/yellow]")

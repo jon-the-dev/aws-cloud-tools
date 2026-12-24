@@ -9,7 +9,6 @@ from typing import Any, Dict, List, Optional
 
 import click
 from botocore.exceptions import ClientError
-from rich.console import Console
 from rich.progress import (
     BarColumn,
     Progress,
@@ -29,6 +28,7 @@ from ..core.html_report import (
 )
 from ..core.tag_filter import TagFilter
 from ..core.utils import (
+    console,
     ensure_directory,
     get_detailed_timestamp,
     get_timestamp,
@@ -38,7 +38,6 @@ from ..core.utils import (
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 # S3 storage classes for restore operations
 ARCHIVE_STORAGE_CLASSES = ["GLACIER", "DEEP_ARCHIVE", "GLACIER_IR"]

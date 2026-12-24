@@ -7,18 +7,18 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import click
-from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    console,
     get_timestamp,
+    print_json,
     print_output,
     save_to_file,
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="stepfunctions")
@@ -189,9 +189,9 @@ def describe_state_machine(
                 try:
                     # Try to parse and pretty-print JSON
                     parsed_definition = json.loads(definition)
-                    console.print_json(json.dumps(parsed_definition, indent=2))
+                    print_json(parsed_definition)
                 except json.JSONDecodeError:
-                    console.print(definition)
+                    click.echo(definition)
 
         # Save to file if requested
         if output_file:
@@ -298,9 +298,9 @@ def execute_state_machine(
                         console.print("\n[bold]Execution Output:[/bold]")
                         try:
                             parsed_output = json.loads(output)
-                            console.print_json(json.dumps(parsed_output, indent=2))
+                            print_json(parsed_output)
                         except json.JSONDecodeError:
-                            console.print(output)
+                            click.echo(output)
 
                 elif status == "FAILED":
                     console.print("[red]❌ Execution failed[/red]")
@@ -482,7 +482,7 @@ def show_execution_logs(
                     timestamp = datetime.fromtimestamp(event["timestamp"] / 1000)
                     message = event["message"]
                     log_line = f"{timestamp.strftime('%Y-%m-%d %H:%M:%S')} - {message}"
-                    console.print(log_line)
+                    click.echo(log_line)
                     log_lines.append(log_line)
 
                 # Save to file if requested

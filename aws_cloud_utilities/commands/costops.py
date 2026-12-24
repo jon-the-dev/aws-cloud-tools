@@ -12,7 +12,6 @@ from typing import Any, Dict, List, Optional, Tuple
 import click
 import requests
 from dateutil.relativedelta import relativedelta
-from rich.console import Console
 from rich.progress import (
     BarColumn,
     Progress,
@@ -25,6 +24,7 @@ from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.tag_filter import TagFilter
 from ..core.utils import (
+    console,
     ensure_directory,
     get_timestamp,
     parallel_execute,
@@ -33,7 +33,6 @@ from ..core.utils import (
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 # AWS Pricing API constants
 PRICING_API_BASE = "https://pricing.us-east-1.amazonaws.com"

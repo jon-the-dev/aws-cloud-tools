@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import click
-from rich.console import Console
 from rich.progress import (
     BarColumn,
     Progress,
@@ -20,6 +19,7 @@ from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.tag_filter import TagFilter
 from ..core.utils import (
+    console,
     ensure_directory,
     get_detailed_timestamp,
     get_timestamp,
@@ -29,7 +29,6 @@ from ..core.utils import (
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="inventory")

@@ -1,26 +1,25 @@
 """IAM management and auditing commands."""
 
-import json
 import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional
 
 import click
-from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    console,
     ensure_directory,
     get_detailed_timestamp,
+    print_json,
     print_output,
     save_to_file,
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="iam")
@@ -615,9 +614,7 @@ def policy_details(ctx: click.Context, policy_arn: str) -> None:
         # Show policy document
         if config.aws_output_format == "json":
             console.print("\n[bold]Policy Document:[/bold]")
-            console.print_json(
-                json.dumps(policy_version["PolicyVersion"]["Document"], indent=2)
-            )
+            print_json(policy_version["PolicyVersion"]["Document"])
 
     except Exception as e:
         console.print(f"[red]Error getting policy details:[/red] {e}")

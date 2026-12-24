@@ -55,6 +55,16 @@ See [Configuration](../getting-started/configuration.md).
 | `yaml` | Configuration and diffing |
 | `csv` | Spreadsheets |
 
+With `json`, `yaml`, and `csv`, stdout carries only data. Status messages, errors, and progress bars
+go to stderr, so redirecting stdout gives you a clean file:
+
+```bash
+aws-cloud-utilities --output json iam list-roles > roles.json
+```
+
+Commands that report several sections print one document per section, one after another. `jq` reads
+a JSON stream like that directly; `json.load` in Python does not.
+
 `--output` sets what is printed. `--output-file` (available on many commands) writes to disk and
 picks its format from the file extension. They are independent.
 
