@@ -297,6 +297,7 @@ Create a `.env` file in your project directory or home directory:
 ```env
 AWS_PROFILE=default
 AWS_DEFAULT_REGION=us-east-1
+AWS_OUTPUT_FORMAT=table
 WORKERS=4
 ```
 
@@ -313,8 +314,7 @@ Reports, inventories, and downloaded logs are written to local disk and can cont
 ## Known limitations
 
 - The package is beta. Tests run against mocked AWS clients on Linux, macOS, and Windows, not against live accounts.
-- `--output json`, `yaml`, and `csv` print a title, and sometimes progress lines, before the data for many commands. Long CSV and YAML lines also wrap at the terminal width. `route53 list-domains` is an exception and prints clean data.
-- `AWS_OUTPUT_FORMAT` has no effect. Pass `--output` instead.
+- With `--output json`, `yaml`, or `csv`, about 20 commands print several documents in a row, one per section, and most list commands print nothing when there are no results ([#331](https://github.com/jon-the-dev/aws-cloud-tools/issues/331)).
 - Not every write command has a `--dry-run` or a confirmation prompt.
 - Trusted Advisor checks and support cases need a paid AWS Support plan.
 - `ecr copy-image` needs a local Docker installation.
