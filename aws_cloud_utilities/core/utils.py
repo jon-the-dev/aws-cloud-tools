@@ -3,6 +3,7 @@
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import redirect_stdout
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -81,6 +82,13 @@ def get_all_regions(service_name: str = "ec2") -> List[str]:
         ]
 
 
+def _csv_value(value: Any) -> Any:
+    """Write nested data in a csv cell as JSON rather than as a Python repr."""
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, default=str)
+    return value
+
+
 def format_output(
     data: Any, output_format: str = "table", headers: Optional[List[str]] = None
 ) -> str:
@@ -110,7 +118,9 @@ def format_output(
             columns = list(dict.fromkeys(key for row in rows for key in row))
             writer = csv.DictWriter(output, fieldnames=columns, lineterminator="\n")
             writer.writeheader()
-            writer.writerows(rows)
+            writer.writerows(
+                {key: _csv_value(value) for key, value in row.items()} for row in rows
+            )
             return output.getvalue()
         else:
             return str(data)
@@ -129,6 +139,16 @@ def format_output(
             return str(data)
     else:
         return str(data)
+
+
+def ask_confirmation(prompt: str) -> bool:
+    """Ask a yes/no question on the same stream as other status text.
+
+    click.confirm(err=True) isn't enough: on Windows, and on every platform in
+    older Click versions, it still writes part of the prompt to stdout.
+    """
+    with redirect_stdout(console.file):
+        return click.confirm(prompt)
 
 
 def print_json(data: Any) -> None:

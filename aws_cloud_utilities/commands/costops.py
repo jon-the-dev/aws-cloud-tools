@@ -24,6 +24,7 @@ from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.tag_filter import TagFilter
 from ..core.utils import (
+    ask_confirmation,
     console,
     ensure_directory,
     get_timestamp,
@@ -123,7 +124,9 @@ def pricing(
                 "[yellow]⚠️  This will download pricing data for all services (may take several minutes)[/yellow]"
             )
 
-            if not click.confirm("Continue with downloading all service pricing data?"):
+            if not ask_confirmation(
+                "Continue with downloading all service pricing data?"
+            ):
                 console.print("[yellow]Operation cancelled[/yellow]")
                 return
 

@@ -17,6 +17,7 @@ from rich.progress import (
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    ask_confirmation,
     console,
     get_timestamp,
     print_output,
@@ -506,7 +507,7 @@ def delete_repository(
 
         # Confirmation
         if not confirm:
-            if not click.confirm(
+            if not ask_confirmation(
                 f"\nAre you sure you want to delete repository '{repository_name}'?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")

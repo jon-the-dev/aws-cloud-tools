@@ -625,6 +625,15 @@ def _display_security_metrics(
         "Total Errors": total_errors,
     }
 
+    if config.aws_output_format != "table":
+        document = {
+            **summary_display,
+            "Metrics": all_metrics,
+            "Errors": metrics_summary["errors"],
+        }
+        print_output(document, output_format=config.aws_output_format)
+        return
+
     print_output(
         summary_display,
         output_format=config.aws_output_format,

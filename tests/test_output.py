@@ -2,6 +2,7 @@
 
 import csv
 import importlib
+import inspect
 import io
 import json
 import pkgutil
@@ -65,6 +66,16 @@ class TestPrintOutput:
             {"A": "1", "B": ""},
             {"A": "2", "B": "3"},
         ]
+
+    def test_csv_writes_nested_values_as_json(self, capsys):
+        nested = {"Tags": [{"Key": "it's"}], "Created": datetime(2026, 1, 2)}
+        print_output([{"Name": "a", "Nested": nested}], output_format="csv")
+
+        (row,) = _parse(capsys.readouterr().out, "csv")
+        assert json.loads(row["Nested"]) == {
+            "Tags": [{"Key": "it's"}],
+            "Created": "2026-01-02 00:00:00",
+        }
 
     def test_csv_of_no_rows_prints_nothing(self, capsys):
         print_output([], output_format="csv", title="Example Title")
@@ -209,3 +220,107 @@ class TestCommands:
         details, end = json.JSONDecoder().raw_decode(result.stdout)
         assert details["ARN"] == LONG_ARN
         assert json.loads(result.stdout[end:]) == document
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_security_metrics_are_in_the_document(self, output_format):
+        metrics = {"us-east-1": {"WAF": {"acl": {"BlockedRequests": 99}}}}
+        with patch(
+            "aws_cloud_utilities.commands.security._collect_security_metrics",
+            return_value=metrics,
+        ):
+            result = _run(
+                {},
+                "--output",
+                output_format,
+                "security",
+                "metrics",
+                "--region",
+                "us-east-1",
+            )
+
+        document = _parse(result.stdout, output_format)
+        assert document["Metrics"] == metrics
+        assert document["Errors"] == []
+        assert document["Total Errors"] == 0
+
+    @pytest.mark.parametrize("wait", [False, True])
+    def test_stepfunctions_execute_reports_the_execution(self, wait):
+        arn = "arn:aws:states:us-east-1:123456789012:execution:machine:run"
+        client = MagicMock()
+        client.start_execution.return_value = {"executionArn": arn}
+        client.describe_execution.return_value = {
+            "status": "SUCCEEDED",
+            "output": '{"total": 3}',
+        }
+        args = ["execute", arn.replace(":execution:", ":stateMachine:")]
+        result = _run(
+            {"stepfunctions": client},
+            "--output",
+            "json",
+            "stepfunctions",
+            *args,
+            *(["--wait"] if wait else []),
+        )
+
+        expected = {"Execution ARN": arn}
+        if wait:
+            expected.update(Status="SUCCEEDED", Output={"total": 3})
+        assert json.loads(result.stdout) == expected
+
+    def test_cur_setup_dry_run_prints_the_plan(self):
+        steps = [{"action": "create_bucket", "resource": "cur-bucket"}]
+        summary = {"region": "us-east-1", "dry_run": True, "steps": steps}
+        with patch("aws_cloud_utilities.commands.billing.CURManager") as manager:
+            manager.return_value.setup_cur.return_value = summary
+            result = _run(
+                {},
+                "--output",
+                "json",
+                "billing",
+                "cur-setup",
+                "--bucket",
+                "cur-bucket",
+                "--dry-run",
+            )
+
+        assert json.loads(result.stdout) == summary
+
+    def test_s3_encryption_summary(self, tmp_path):
+        clients = _bucket_client()
+        clients["s3"].get_bucket_encryption.return_value = {
+            "ServerSideEncryptionConfiguration": {
+                "Rules": [
+                    {"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}
+                ]
+            }
+        }
+        result = _run(
+            clients,
+            "--output",
+            "json",
+            "s3",
+            "analyze-encryption",
+            "--output-file",
+            str(tmp_path / "report.html"),
+        )
+
+        assert json.loads(result.stdout)["total_buckets"] == 1
+
+
+class TestAskConfirmation:
+    @pytest.mark.parametrize("to_stderr", [True, False])
+    def test_prompt_follows_the_console(self, capsys, monkeypatch, to_stderr):
+        monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+        utils.console.stderr = to_stderr
+
+        assert utils.ask_confirmation("Delete it?") is True
+
+        out, err = capsys.readouterr()
+        assert "Delete it?" in (err if to_stderr else out)
+        assert (out if to_stderr else err) == ""
+
+    @pytest.mark.parametrize("name", COMMAND_MODULES)
+    def test_no_module_prompts_with_click_directly(self, name):
+        module = importlib.import_module(f"aws_cloud_utilities.commands.{name}")
+
+        assert "click.confirm(" not in inspect.getsource(module)

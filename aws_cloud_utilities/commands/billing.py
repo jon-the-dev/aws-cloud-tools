@@ -10,7 +10,13 @@ import click
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.exceptions import AWSError
-from ..core.utils import console, get_timestamp, print_output, save_to_file
+from ..core.utils import (
+    ask_confirmation,
+    console,
+    get_timestamp,
+    print_output,
+    save_to_file,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -807,6 +813,7 @@ def cur_setup(
     lifecycle policy, and the billing-service bucket policy, then registers a
     Parquet CUR report with resource IDs. Mirrors the reference Terraform.
     """
+    config: Config = ctx.obj["config"]
     aws_auth: AWSAuth = ctx.obj["aws_auth"]
 
     try:
@@ -821,6 +828,10 @@ def cur_setup(
             enable_versioning=enable_versioning,
             dry_run=dry_run,
         )
+
+        if config.aws_output_format != "table":
+            print_output(summary, output_format=config.aws_output_format)
+            return
 
         header = "Planned CUR setup (dry run)" if dry_run else "CUR setup"
         console.print(
@@ -852,7 +863,7 @@ def cur_delete(ctx: click.Context, report_name: str, confirm: bool) -> None:
 
     try:
         if not confirm:
-            if not click.confirm(
+            if not ask_confirmation(
                 f"Are you sure you want to delete CUR report '{report_name}'?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")

@@ -29,7 +29,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
-from ..core.utils import console, create_rich_table, print_output
+from ..core.utils import ask_confirmation, console, create_rich_table, print_output
 
 MAX_BATCH_ELEMENTS = 1000
 MAX_BATCH_CHARS = 32000
@@ -701,7 +701,7 @@ def cleanup(
                 f"[red]This will permanently delete zone {src_zone_id} ({domain}) "
                 f"and its {len(leftovers)} records from {source_profile}.[/red]"
             )
-            if not click.confirm(f"Delete the source zone for {domain}?"):
+            if not ask_confirmation(f"Delete the source zone for {domain}?"):
                 console.print("[yellow]Skipped[/yellow]")
                 continue
         with aws_errors(f"{domain}: deleting source zone {src_zone_id} failed"):

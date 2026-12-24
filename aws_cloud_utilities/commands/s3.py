@@ -28,6 +28,7 @@ from ..core.html_report import (
 )
 from ..core.tag_filter import TagFilter
 from ..core.utils import (
+    ask_confirmation,
     console,
     ensure_directory,
     get_detailed_timestamp,
@@ -309,7 +310,7 @@ def download(
 
         # Confirmation for delete operation
         if delete_after_download:
-            if not click.confirm(
+            if not ask_confirmation(
                 "Are you sure you want to delete objects from S3 after download?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")
@@ -392,14 +393,14 @@ def nuke_bucket(
             console.print(
                 "\n[red]This operation will permanently delete the bucket and ALL its contents![/red]"
             )
-            if not click.confirm(
+            if not ask_confirmation(
                 f"Are you absolutely sure you want to nuke bucket '{bucket_name}'?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")
                 return
 
             # Double confirmation
-            if not click.confirm("This action cannot be undone. Continue?"):
+            if not ask_confirmation("This action cannot be undone. Continue?"):
                 console.print("[yellow]Operation cancelled[/yellow]")
                 return
 
@@ -613,7 +614,7 @@ def delete_versions(
                 if delete_all_versions
                 else "versions with delete markers"
             )
-            if not click.confirm(
+            if not ask_confirmation(
                 f"Are you sure you want to delete {operation_type} from bucket '{bucket_name}'?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")
@@ -2058,7 +2059,12 @@ def analyze_encryption(
         categorized = _categorize_encryption_results(encryption_results)
 
         # Display summary
-        _display_encryption_summary(categorized)
+        if config.aws_output_format == "table":
+            _display_encryption_summary(categorized)
+        else:
+            print_output(
+                categorized["statistics"], output_format=config.aws_output_format
+            )
 
         # Generate HTML report
         if output_file:

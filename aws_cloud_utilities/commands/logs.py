@@ -22,6 +22,7 @@ from rich.progress import (
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    ask_confirmation,
     console,
     ensure_directory,
     get_timestamp,
@@ -340,7 +341,7 @@ def delete_group(
 
         # Confirmation
         if not confirm:
-            if not click.confirm(
+            if not ask_confirmation(
                 f"\nAre you sure you want to delete log group '{log_group}'?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")
@@ -508,7 +509,7 @@ def aggregate(
 
         # Confirmation for delete operation
         if delete_source:
-            if not click.confirm(
+            if not ask_confirmation(
                 "Are you sure you want to delete source files after processing?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")

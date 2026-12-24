@@ -55,8 +55,8 @@ See [Configuration](../getting-started/configuration.md).
 | `yaml` | Configuration and diffing |
 | `csv` | Spreadsheets |
 
-With `json`, `yaml`, and `csv`, stdout carries only data. Status messages, errors, and progress bars
-go to stderr, so redirecting stdout gives you a clean file:
+With `json`, `yaml`, and `csv`, stdout carries only data. Status messages, errors, prompts, and
+progress bars go to stderr, so redirecting stdout gives you a clean file:
 
 ```bash
 aws-cloud-utilities --output json iam list-roles > roles.json

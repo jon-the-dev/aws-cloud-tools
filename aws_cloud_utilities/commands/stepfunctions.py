@@ -244,6 +244,7 @@ def execute_state_machine(
     timeout: int,
 ) -> None:
     """Start an execution of a Step Functions state machine."""
+    config: Config = ctx.obj["config"]
     aws_auth: AWSAuth = ctx.obj["aws_auth"]
 
     try:
@@ -276,6 +277,7 @@ def execute_state_machine(
 
             console.print("[green]✅ Execution started successfully[/green]")
             console.print(f"[dim]Execution ARN: {execution_arn}[/dim]")
+            report = {"Execution ARN": execution_arn}
 
         except Exception as e:
             console.print(f"[red]Error starting execution:[/red] {e}")
@@ -289,23 +291,24 @@ def execute_state_machine(
 
             if execution_result:
                 status = execution_result.get("status", "UNKNOWN")
+                report["Status"] = status
 
                 if status == "SUCCEEDED":
                     console.print("[green]✅ Execution completed successfully[/green]")
 
                     output = execution_result.get("output")
                     if output:
-                        console.print("\n[bold]Execution Output:[/bold]")
-                        try:
-                            parsed_output = json.loads(output)
-                            print_json(parsed_output)
-                        except json.JSONDecodeError:
-                            click.echo(output)
+                        # Step Functions always returns execution output as JSON
+                        report["Output"] = json.loads(output)
+                        if config.aws_output_format == "table":
+                            console.print("\n[bold]Execution Output:[/bold]")
+                            print_json(report["Output"])
 
                 elif status == "FAILED":
                     console.print("[red]❌ Execution failed[/red]")
                     error = execution_result.get("error", "Unknown error")
                     console.print(f"[red]Error:[/red] {error}")
+                    report["Error"] = error
 
                 elif status == "TIMED_OUT":
                     console.print("[yellow]⏰ Execution timed out[/yellow]")
@@ -314,6 +317,9 @@ def execute_state_machine(
                     console.print(f"[yellow]Execution status:[/yellow] {status}")
             else:
                 console.print("[yellow]⚠️  Execution monitoring timed out[/yellow]")
+
+        if config.aws_output_format != "table":
+            print_output(report, output_format=config.aws_output_format)
 
     except Exception as e:
         console.print(f"[red]Error executing state machine:[/red] {e}")
