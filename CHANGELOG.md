@@ -20,10 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+<<<<<<< HEAD
 - `route53` commands print a one-line error when AWS rejects a call or can't be
   reached, instead of a traceback. The per-domain commands name the domain. Refs #327.
 - An unexpected error in any command prints its own traceback. The global exception
   handler used to crash and print an unrelated `ValueError` first. Refs #327.
+=======
+- `AWS_OUTPUT_FORMAT`, `VERBOSE`, and `DEBUG` were ignored, whether exported or set
+  in a config file, because the matching command-line options always overrode them.
+  This also applied to the output format saved by `configure`. Refs #325.
+>>>>>>> origin/main
 
 ## [2.1.5] - 2026-08-05
 

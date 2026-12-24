@@ -17,7 +17,7 @@ Global options precede the command name. Command options follow it.
 |---|---|---|
 | `--profile` | `TEXT` | AWS profile to use |
 | `--region` | `TEXT` | AWS region |
-| `--output` | `table` \| `json` \| `yaml` \| `csv` | Output format |
+| `--output` | `table` \| `json` \| `yaml` \| `csv` | Output format (default: AWS_OUTPUT_FORMAT, or table) |
 | `--verbose` | flag | Enable verbose output |
 | `--debug` | flag | Enable debug mode |
 | `--config` | `TEXT` | Configuration file path |
