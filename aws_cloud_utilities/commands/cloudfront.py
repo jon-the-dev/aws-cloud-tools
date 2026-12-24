@@ -1,6 +1,5 @@
 """AWS CloudFront distribution management and monitoring commands."""
 
-import json
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +8,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import click
-from rich.console import Console
 from rich.progress import (
     BarColumn,
     Progress,
@@ -21,13 +19,14 @@ from rich.progress import (
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    console,
     get_timestamp,
+    print_json,
     print_output,
     save_to_file,
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="cloudfront")
@@ -329,7 +328,7 @@ def distribution_details(
         # Show detailed config if requested
         if show_config:
             console.print("\n[bold]Detailed Distribution Configuration:[/bold]")
-            console.print_json(json.dumps(dist_config, indent=2, default=str))
+            print_json(dist_config)
 
         # Save to file if requested
         if output_file:

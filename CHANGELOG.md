@@ -27,6 +27,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reached, instead of a traceback. The per-domain commands name the domain. Refs #327.
 - An unexpected error in any command prints its own traceback. The global exception
   handler used to crash and print an unrelated `ValueError` first. Refs #327.
+- `--output json`, `csv`, and `yaml` printed a title above the data and wrapped long
+  csv and yaml lines at the terminal width, so the output didn't parse. Refs #326.
+- `rds list-instances` and `rds troubleshoot-mysql` ignored `--output`. Refs #326.
+- `waf list`, `waf stats`, and `waf troubleshoot` failed when printing their results.
+  Their `--output-file` format now comes from the file extension. Refs #326.
+
+### Changed
+
+- With `--output json`, `csv`, or `yaml`, status messages, errors, and progress bars
+  go to stderr, and so do confirmation prompts. Only data goes to stdout. `table`
+  output is unchanged. Refs #326.
+- `security metrics`, `stepfunctions execute`, `billing cur-setup`, and
+  `s3 analyze-encryption` print their results in the requested format. Refs #326.
+- csv output of a single record is a header and one row. It used to be a Python
+  dictionary, and so did nested values, which are now JSON. Refs #326.
 
 ## [2.1.5] - 2026-08-05
 

@@ -390,8 +390,9 @@ class TestCurSetupCommand:
         runner = CliRunner()
         with (
             patch("aws_cloud_utilities.cli.AWSAuth"),
-            patch("aws_cloud_utilities.cli.Config"),
+            patch("aws_cloud_utilities.cli.Config") as mock_config,
         ):
+            mock_config.load_config.return_value.aws_output_format = "table"
             result = runner.invoke(
                 main,
                 ["billing", "cur-setup", "--bucket", "b", "--dry-run"],

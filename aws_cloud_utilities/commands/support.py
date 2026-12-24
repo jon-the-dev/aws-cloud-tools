@@ -7,16 +7,14 @@ import os
 from typing import Any, Dict, List, Tuple
 
 import click
-from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.exceptions import AWSError
-from ..core.utils import print_output
+from ..core.utils import console, print_output
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="support")

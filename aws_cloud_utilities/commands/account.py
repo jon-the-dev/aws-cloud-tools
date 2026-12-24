@@ -4,15 +4,13 @@ import logging
 from typing import Any, Dict, List
 
 import click
-from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.exceptions import AWSError
-from ..core.utils import parallel_execute, print_output
+from ..core.utils import console, parallel_execute, print_output
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="account")

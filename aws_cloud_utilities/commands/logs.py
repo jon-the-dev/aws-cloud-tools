@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import click
-from rich.console import Console
 from rich.progress import (
     BarColumn,
     Progress,
@@ -23,6 +22,8 @@ from rich.progress import (
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    ask_confirmation,
+    console,
     ensure_directory,
     get_timestamp,
     parallel_execute,
@@ -31,7 +32,6 @@ from ..core.utils import (
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 # Log type constants for aggregator
 LOG_TYPE_CLOUDTRAIL = "cloudtrail"
@@ -341,7 +341,7 @@ def delete_group(
 
         # Confirmation
         if not confirm:
-            if not click.confirm(
+            if not ask_confirmation(
                 f"\nAre you sure you want to delete log group '{log_group}'?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")
@@ -509,7 +509,7 @@ def aggregate(
 
         # Confirmation for delete operation
         if delete_source:
-            if not click.confirm(
+            if not ask_confirmation(
                 "Are you sure you want to delete source files after processing?"
             ):
                 console.print("[yellow]Operation cancelled[/yellow]")

@@ -6,11 +6,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import click
-from rich.console import Console
 
 from aws_cloud_utilities.core.auth import AWSAuth
 from aws_cloud_utilities.core.config import Config
 from aws_cloud_utilities.core.utils import (
+    console,
     format_bytes,
     get_timestamp,
     print_output,
@@ -18,7 +18,6 @@ from aws_cloud_utilities.core.utils import (
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 # Provisioned cost formula: (RCU + WCU) * $0.0072/hour * 24h * 30d (us-west-2 pricing)
 _COST_PER_RCU_WCU_HOUR = 0.0072

@@ -7,11 +7,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import click
-from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    console,
     get_timestamp,
     parallel_execute,
     print_output,
@@ -19,7 +19,6 @@ from ..core.utils import (
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="security")
@@ -625,6 +624,15 @@ def _display_security_metrics(
         "Services": ", ".join(metrics_summary["services"]),
         "Total Errors": total_errors,
     }
+
+    if config.aws_output_format != "table":
+        document = {
+            **summary_display,
+            "Metrics": all_metrics,
+            "Errors": metrics_summary["errors"],
+        }
+        print_output(document, output_format=config.aws_output_format)
+        return
 
     print_output(
         summary_display,

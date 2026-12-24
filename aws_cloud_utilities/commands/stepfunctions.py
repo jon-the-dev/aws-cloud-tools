@@ -7,18 +7,18 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import click
-from rich.console import Console
 
 from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.utils import (
+    console,
     get_timestamp,
+    print_json,
     print_output,
     save_to_file,
 )
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @click.group(name="stepfunctions")
@@ -189,9 +189,9 @@ def describe_state_machine(
                 try:
                     # Try to parse and pretty-print JSON
                     parsed_definition = json.loads(definition)
-                    console.print_json(json.dumps(parsed_definition, indent=2))
+                    print_json(parsed_definition)
                 except json.JSONDecodeError:
-                    console.print(definition)
+                    click.echo(definition)
 
         # Save to file if requested
         if output_file:
@@ -244,6 +244,7 @@ def execute_state_machine(
     timeout: int,
 ) -> None:
     """Start an execution of a Step Functions state machine."""
+    config: Config = ctx.obj["config"]
     aws_auth: AWSAuth = ctx.obj["aws_auth"]
 
     try:
@@ -276,6 +277,7 @@ def execute_state_machine(
 
             console.print("[green]✅ Execution started successfully[/green]")
             console.print(f"[dim]Execution ARN: {execution_arn}[/dim]")
+            report = {"Execution ARN": execution_arn}
 
         except Exception as e:
             console.print(f"[red]Error starting execution:[/red] {e}")
@@ -289,23 +291,24 @@ def execute_state_machine(
 
             if execution_result:
                 status = execution_result.get("status", "UNKNOWN")
+                report["Status"] = status
 
                 if status == "SUCCEEDED":
                     console.print("[green]✅ Execution completed successfully[/green]")
 
                     output = execution_result.get("output")
                     if output:
-                        console.print("\n[bold]Execution Output:[/bold]")
-                        try:
-                            parsed_output = json.loads(output)
-                            console.print_json(json.dumps(parsed_output, indent=2))
-                        except json.JSONDecodeError:
-                            console.print(output)
+                        # Step Functions always returns execution output as JSON
+                        report["Output"] = json.loads(output)
+                        if config.aws_output_format == "table":
+                            console.print("\n[bold]Execution Output:[/bold]")
+                            print_json(report["Output"])
 
                 elif status == "FAILED":
                     console.print("[red]❌ Execution failed[/red]")
                     error = execution_result.get("error", "Unknown error")
                     console.print(f"[red]Error:[/red] {error}")
+                    report["Error"] = error
 
                 elif status == "TIMED_OUT":
                     console.print("[yellow]⏰ Execution timed out[/yellow]")
@@ -314,6 +317,9 @@ def execute_state_machine(
                     console.print(f"[yellow]Execution status:[/yellow] {status}")
             else:
                 console.print("[yellow]⚠️  Execution monitoring timed out[/yellow]")
+
+        if config.aws_output_format != "table":
+            print_output(report, output_format=config.aws_output_format)
 
     except Exception as e:
         console.print(f"[red]Error executing state machine:[/red] {e}")
@@ -482,7 +488,7 @@ def show_execution_logs(
                     timestamp = datetime.fromtimestamp(event["timestamp"] / 1000)
                     message = event["message"]
                     log_line = f"{timestamp.strftime('%Y-%m-%d %H:%M:%S')} - {message}"
-                    console.print(log_line)
+                    click.echo(log_line)
                     log_lines.append(log_line)
 
                 # Save to file if requested

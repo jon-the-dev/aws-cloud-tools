@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 import click
-from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
@@ -14,8 +13,8 @@ from ..core.auth import AWSAuth
 from ..core.config import Config
 from ..core.exceptions import AWSCloudUtilitiesError
 from ..core.tag_filter import TagFilter
+from ..core.utils import console, print_output
 
-console = Console()
 logger = logging.getLogger(__name__)
 
 
@@ -508,7 +507,10 @@ def troubleshoot_mysql(
             return
 
         # Display results
-        display_troubleshooting_results(results, db_instance_identifier)
+        if config.aws_output_format == "table":
+            display_troubleshooting_results(results, db_instance_identifier)
+        else:
+            print_output(results, config.aws_output_format)
 
         # Save to file if requested
         if output_file:
@@ -552,6 +554,7 @@ def list_instances(
         aws-cloud-utilities rds list-instances --tag-key Environment --tag-value Production
     """
     try:
+        config: Config = ctx.obj["config"]
         aws_auth: AWSAuth = ctx.obj["aws_auth"]
 
         # Validate tag filter options
@@ -632,6 +635,22 @@ def list_instances(
             )
             return
 
+        rows = [
+            {
+                "Instance ID": instance.get("DBInstanceIdentifier", "N/A"),
+                "Engine": instance.get("Engine", "N/A"),
+                "Version": instance.get("EngineVersion", "N/A"),
+                "Class": instance.get("DBInstanceClass", "N/A"),
+                "Status": instance.get("DBInstanceStatus", "N/A"),
+                "Multi-AZ": instance.get("MultiAZ", False),
+                "Endpoint": instance.get("Endpoint", {}).get("Address", "N/A"),
+            }
+            for instance in instances
+        ]
+        if config.aws_output_format != "table":
+            print_output(rows, config.aws_output_format)
+            return
+
         # Display results
         table = Table(
             title="RDS Instances", show_header=True, header_style="bold magenta"
@@ -644,16 +663,8 @@ def list_instances(
         table.add_column("Multi-AZ", style="blue")
         table.add_column("Endpoint", style="dim")
 
-        for instance in instances:
-            table.add_row(
-                instance.get("DBInstanceIdentifier", "N/A"),
-                instance.get("Engine", "N/A"),
-                instance.get("EngineVersion", "N/A"),
-                instance.get("DBInstanceClass", "N/A"),
-                instance.get("DBInstanceStatus", "N/A"),
-                str(instance.get("MultiAZ", False)),
-                instance.get("Endpoint", {}).get("Address", "N/A"),
-            )
+        for row in rows:
+            table.add_row(*(str(value) for value in row.values()))
 
         console.print(table)
         console.print(f"\n[dim]Found {len(instances)} instances[/dim]")
