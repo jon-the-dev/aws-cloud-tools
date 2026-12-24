@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 import click
 import pytest
 import yaml
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, EndpointConnectionError
 from click.testing import CliRunner
 
 from aws_cloud_utilities.cli import main
@@ -979,6 +979,93 @@ class TestAccounts:
         assert accounts.dest_account_id() == "222222222222"
         assert src.get_client.call_args_list[0].args == ("route53",)
         assert dst.get_client.call_args_list[1].args == ("route53domains",)
+
+
+class TestAwsErrors:
+    """AWS failures end a command with one line, not a traceback."""
+
+    PROFILES = ["--source-profile", "src", "--dest-profile", "dst"]
+    ERRORS = [
+        ClientError(
+            {"Error": {"Code": "AccessDeniedException", "Message": "not authorized"}},
+            "SomeOperation",
+        ),
+        EndpointConnectionError(endpoint_url="https://route53.example"),
+    ]
+
+    @staticmethod
+    def _failing_client(error) -> MagicMock:
+        client = MagicMock()
+        client.get_paginator.return_value.paginate.side_effect = error
+        client.list_hosted_zones_by_name.side_effect = error
+        client.transfer_domain_to_another_aws_account.side_effect = error
+        return client
+
+    def _assert_one_line(self, result, *expected):
+        assert result.exit_code == 1
+        assert isinstance(result.exception, SystemExit), result.exception
+        errors = [
+            line for line in result.output.splitlines() if line.startswith("Error: ")
+        ]
+        assert len(errors) == 1
+        assert "Traceback" not in result.output
+        for text in expected:
+            assert text in errors[0]
+
+    @pytest.mark.parametrize("error", ERRORS, ids=["client", "connection"])
+    @pytest.mark.parametrize(
+        "args, context",
+        [
+            (["migration-status"], "src"),
+            (["transfer", "example.com"], "example.com"),
+            (["migrate-zone", "example.com"], "example.com"),
+            (["cleanup", "--confirm", "example.com"], "example.com"),
+        ],
+        ids=lambda value: value[0] if isinstance(value, list) else "",
+    )
+    def test_two_account_commands(self, tmp_path, args, context, error):
+        client = self._failing_client(error)
+        accounts = _accounts(
+            route53_src=client,
+            route53_dst=client,
+            domains_src=client,
+            domains_dst=client,
+            dest_account_id=lambda: "222222222222",
+        )
+        with patch.object(route53, "Accounts", return_value=accounts):
+            result = CliRunner().invoke(
+                route53_group,
+                [args[0], *self.PROFILES, *args[1:]],
+                obj={"config": Config(data_dir=str(tmp_path))},
+            )
+
+        self._assert_one_line(result, context, str(error))
+
+    @pytest.mark.parametrize("error", ERRORS, ids=["client", "connection"])
+    def test_backup(self, tmp_path, error):
+        auth = MagicMock()
+        auth.get_client.return_value = self._failing_client(error)
+        with patch.object(route53, "AWSAuth", return_value=auth):
+            result = CliRunner().invoke(
+                route53_group,
+                ["backup", "--source-profile", "src", "--output-dir", str(tmp_path)],
+                obj={"config": Config()},
+            )
+
+        self._assert_one_line(result, "src", str(error))
+
+    def test_cleanup_failure_after_records_are_deleted_names_the_domain(self):
+        accounts = _accounts()
+        accounts.route53_src.delete_hosted_zone.side_effect = self.ERRORS[0]
+        checked = (_zone("example.com."), [_record("www.example.com.")])
+        with patch.object(route53, "Accounts", return_value=accounts), patch.object(
+            route53, "_check_cleanup_safe", return_value=checked
+        ):
+            result = CliRunner().invoke(
+                route53_group, ["cleanup", *self.PROFILES, "--confirm", "example.com"]
+            )
+
+        self._assert_one_line(result, "example.com", "SomeOperation")
 
 
 # ---------------------------------------------------------------------------
