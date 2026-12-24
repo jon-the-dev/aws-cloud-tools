@@ -62,7 +62,13 @@ class Config(BaseModel):
     def load_config(
         cls, config_file: Optional[str] = None, **overrides: Any
     ) -> "Config":
-        """Load configuration from environment and files."""
+        """Load configuration from environment and files.
+
+        Args:
+            config_file: File to read settings from before the default locations
+            **overrides: Values that replace the loaded ones. None means "not
+                given" and keeps the loaded value.
+        """
         # Load from .env files
         env_files = [
             ".env",
@@ -92,7 +98,7 @@ class Config(BaseModel):
         }
 
         # Apply overrides
-        config_data.update(overrides)
+        config_data.update({k: v for k, v in overrides.items() if v is not None})
 
         # Remove None values
         config_data = {k: v for k, v in config_data.items() if v is not None}

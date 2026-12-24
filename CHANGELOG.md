@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own, so `migrate-zone` recreates the zone, copies its records, and
   repoints the registrar. Refs #314.
 
+### Fixed
+
+- `AWS_OUTPUT_FORMAT`, `VERBOSE`, and `DEBUG` were ignored, whether exported or set
+  in a config file, because the matching command-line options always overrode them.
+  This also applied to the output format saved by `configure`. Refs #325.
+
 ## [2.1.5] - 2026-08-05
 
 ### Fixed
